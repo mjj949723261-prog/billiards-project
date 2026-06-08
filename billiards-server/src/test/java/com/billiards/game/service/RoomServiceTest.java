@@ -2,6 +2,7 @@ package com.billiards.game.service;
 
 import com.billiards.game.model.BilliardsRoom;
 import com.billiards.game.repository.RoomRepository;
+import com.billiards.game.repository.UserStatsMapper;
 import com.billiards.game.timer.TurnTimerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,9 @@ class RoomServiceTest {
 
     @Mock
     private TurnTimerService turnTimerService;
+
+    @Mock
+    private UserStatsMapper userStatsMapper;
 
     @InjectMocks
     private RoomService roomService;
@@ -191,6 +195,53 @@ class RoomServiceTest {
                 ball("1", "solid", 140.0, 0.0, 0.0, 0.0, false));
         String expectedHash = (String) buildStateHash.invoke(roomService, expectedResolvedState);
         assertEquals(expectedHash, result.get("stateHash"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void syncRoomStateDoesNotAcceptClientOwnedRuleState() {
+        BilliardsRoom room = new BilliardsRoom();
+        room.setRoomId("ROOM1");
+        room.getPlayerIds().add("p1");
+        room.getPlayerIds().add("p2");
+        room.setStatus(BilliardsRoom.GameStatus.PLAYING);
+        room.setCurrentTurnPlayerId("p1");
+        room.setPlayer1Score(0);
+        room.setPlayer2Score(0);
+        room.setPlayer1Group("OPEN");
+        room.setPlayer2Group("OPEN");
+
+        when(roomRepository.findById("ROOM1")).thenReturn(Optional.of(room));
+
+        Map<String, Object> maliciousSync = new LinkedHashMap<>();
+        maliciousSync.put("balls", List.of(
+                ball("cue", "cue", 0.0, 0.0, 0.0, 0.0, false),
+                ball("1", "solid", 80.0, 0.0, 0.0, 0.0, false)));
+        maliciousSync.put("currentPlayer", 2);
+        maliciousSync.put("scores", Map.of("1", 99, "2", 0));
+        maliciousSync.put("playerGroups", Map.of("1", "solid", "2", "stripe"));
+        maliciousSync.put("isFinished", true);
+        maliciousSync.put("winner", 1);
+
+        Map<String, Object> result = roomService.syncRoomState("ROOM1", "p1", maliciousSync);
+
+        assertEquals(true, result.get("accepted"));
+        assertEquals(BilliardsRoom.GameStatus.PLAYING, room.getStatus());
+        assertEquals("p1", room.getCurrentTurnPlayerId());
+        assertEquals(0, room.getPlayer1Score());
+        assertEquals(0, room.getPlayer2Score());
+        assertEquals("OPEN", room.getPlayer1Group());
+        assertEquals("OPEN", room.getPlayer2Group());
+        verify(userStatsMapper, never()).addWin(anyLong(), anyInt());
+        verify(userStatsMapper, never()).addLoss(anyLong(), anyInt());
+
+        Map<String, Object> broadcastContent = (Map<String, Object>) result.get("broadcastContent");
+        Map<String, Object> ballState = (Map<String, Object>) broadcastContent.get("ballState");
+        assertFalse(ballState.containsKey("currentPlayer"));
+        assertFalse(ballState.containsKey("scores"));
+        assertFalse(ballState.containsKey("playerGroups"));
+        assertFalse(ballState.containsKey("isFinished"));
+        assertFalse(ballState.containsKey("winner"));
     }
 
     private static Map<String, Object> ball(String id, String type, double x, double y, double vx, double vy, boolean pocketed) {

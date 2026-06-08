@@ -415,91 +415,44 @@ public class RoomService {
                 }
             }
 
-            Map<String, Object> canonicalContent = content instanceof Map<?, ?> ? asMap(content) : null;
-            if (canonicalContent != null && canonicalContent.get("balls") instanceof List<?>) {
-                List<Map<String, Object>> normalizedBalls = normalizeBallState(asList(canonicalContent.get("balls")));
-                boolean shouldEnsureCueVisible = isPlacementCommit || room.isBallInHand() || asBoolean(canonicalContent.get("ballInHand"));
-                String zone = asString(canonicalContent.get("ballInHandZone"));
-                if (zone.isBlank()) {
-                    zone = room.getBallInHandZone();
-                }
-                if (shouldEnsureCueVisible) {
-                    ensureCueBallVisible(normalizedBalls, zone, true);
-                }
-                canonicalContent.put("balls", denormalizeBallState(normalizedBalls));
-                if (isPlacementCommit) {
-                    room.setLastSettledBallState(canonicalContent);
-                    room.setStateHash(buildStateHash(normalizedBalls));
-                }
-                content = canonicalContent;
+            Map<String, Object> submittedContent = content instanceof Map<?, ?> ? asMap(content) : new LinkedHashMap<>();
+            Map<String, Object> authoritativeContent = buildAuthoritativeSyncContent(
+                    room,
+                    submittedContent,
+                    isLive,
+                    isSettledSync,
+                    isPlacementCommit,
+                    sourceShotId);
+            if (authoritativeContent.isEmpty()) {
+                return Map.of("accepted", false, "code", "INVALID_SYNC_PAYLOAD");
             }
 
-            room.setBallState(content);
+            room.setBallState(authoritativeContent);
 
-            if (content instanceof Map<?, ?> contentMap) {
-                try {
-                    Object scores = contentMap.get("scores");
-                    if (scores instanceof Map<?, ?> scoreMap) {
-                        room.setPlayer1Score(((Number) scoreMap.get("1")).intValue());
-                        room.setPlayer2Score(((Number) scoreMap.get("2")).intValue());
-                    }
-                } catch (Exception e) {}
+            if (sourceShotId != null) {
+                room.setLastShotId(sourceShotId);
+            }
 
-                try {
-                    Object groups = contentMap.get("playerGroups");
-                    if (groups instanceof Map<?, ?> groupMap) {
-                        room.setPlayer1Group((String) groupMap.get("1"));
-                        room.setPlayer2Group((String) groupMap.get("2"));
-                    }
-                } catch (Exception e) {}
-
-                Object currentPlayerIndex = contentMap.get("currentPlayer");
-                if (currentPlayerIndex instanceof Number index) {
-                    int idx = index.intValue() - 1;
-                    if (idx >= 0 && idx < room.getPlayerIds().size()) {
-                        String newPlayerId = room.getPlayerIds().get(idx);
-                        if (!newPlayerId.equals(room.getCurrentTurnPlayerId())) {
-                            room.setCurrentTurnPlayerId(newPlayerId);
-                        }
-                    }
-                }
-
-                Object ballInHand = contentMap.get("ballInHand");
-                if (ballInHand instanceof Boolean) room.setBallInHand((Boolean) ballInHand);
-                Object zone = contentMap.get("ballInHandZone");
-                if (zone instanceof String) room.setBallInHandZone((String) zone);
-
-                Object isFinished = contentMap.get("isFinished");
-                if (Boolean.TRUE.equals(isFinished) && room.getStatus() != BilliardsRoom.GameStatus.FINISHED) {
-                    room.setStatus(BilliardsRoom.GameStatus.FINISHED);
-                    Object winnerIndex = contentMap.get("winner");
-                    if (winnerIndex instanceof Number wIdx) {
-                        handleGameOverStats(room, wIdx.intValue());
-                    }
-                }
-
-                if (sourceShotId != null) {
-                    room.setLastShotId(sourceShotId);
-                }
-
-                Object syncKindObj = contentMap.get("syncKind");
-                if (syncKindObj instanceof String syncKind && "settled".equals(syncKind)) {
-                    room.setAwaitingSettledSync(false);
-                    Object settledAtObj = contentMap.get("settledAt");
-                    if (settledAtObj instanceof Number settledAt) {
-                        room.setLastSettledAt(settledAt.longValue());
-                    } else {
-                        room.setLastSettledAt(System.currentTimeMillis());
-                    }
-                    Object settledSignatureObj = contentMap.get("settledSignature");
-                    if (settledSignatureObj instanceof String settledSignature && !settledSignature.isBlank()) {
-                        room.setLastSettledSignature(settledSignature);
-                    }
-                }
-                if (isPlacementCommit) {
-                    room.setAwaitingSettledSync(false);
+            if (isSettledSync) {
+                room.setAwaitingSettledSync(false);
+                Object settledAtObj = submittedContent.get("settledAt");
+                if (settledAtObj instanceof Number settledAt) {
+                    room.setLastSettledAt(settledAt.longValue());
+                } else {
                     room.setLastSettledAt(System.currentTimeMillis());
                 }
+                Object settledSignatureObj = submittedContent.get("settledSignature");
+                if (settledSignatureObj instanceof String settledSignature && !settledSignature.isBlank()) {
+                    room.setLastSettledSignature(settledSignature);
+                }
+            }
+            if (isPlacementCommit) {
+                room.setBallInHand(false);
+                room.setBallInHandZone("table");
+                room.setLastSettledBallState(authoritativeContent);
+                room.setStateHash(asString(authoritativeContent.get("stateHash")));
+                room.setAwaitingSettledSync(false);
+                room.setLastSettledAt(System.currentTimeMillis());
             }
 
             roomRepository.save(room);
@@ -556,6 +509,62 @@ public class RoomService {
         payload.put("lastSettledSignature", room.getLastSettledSignature());
         payload.put("serverTime", System.currentTimeMillis());
         return payload;
+    }
+
+    private Map<String, Object> buildAuthoritativeSyncContent(
+            BilliardsRoom room,
+            Map<String, Object> submittedContent,
+            boolean isLive,
+            boolean isSettledSync,
+            boolean isPlacementCommit,
+            String sourceShotId) {
+        if (!(submittedContent.get("balls") instanceof List<?>)) {
+            return new LinkedHashMap<>();
+        }
+
+        List<Map<String, Object>> normalizedBalls = normalizeBallState(asList(submittedContent.get("balls")));
+        String zone = asString(submittedContent.get("ballInHandZone"));
+        if (zone.isBlank()) {
+            zone = room.getBallInHandZone();
+        }
+        if (isPlacementCommit || room.isBallInHand()) {
+            ensureCueBallVisible(normalizedBalls, zone, true);
+        }
+
+        Map<String, Object> authoritativeContent = new LinkedHashMap<>();
+        authoritativeContent.put("balls", denormalizeBallState(normalizedBalls));
+        authoritativeContent.put("stateHash", buildStateHash(normalizedBalls));
+
+        String syncKind = asString(submittedContent.get("syncKind"));
+        if (!syncKind.isBlank()) {
+            authoritativeContent.put("syncKind", syncKind);
+        }
+        if (isLive) {
+            authoritativeContent.put("isLive", true);
+        }
+        if (isPlacementCommit) {
+            authoritativeContent.put("ballInHand", false);
+            authoritativeContent.put("ballInHandZone", "table");
+        } else if (room.isBallInHand()) {
+            authoritativeContent.put("ballInHand", true);
+            authoritativeContent.put("ballInHandZone", zone);
+        }
+        if (isSettledSync) {
+            authoritativeContent.put("sourceShotId", sourceShotId);
+            Object settledAtObj = submittedContent.get("settledAt");
+            if (settledAtObj instanceof Number) {
+                authoritativeContent.put("settledAt", settledAtObj);
+            }
+            String settledSignature = asString(submittedContent.get("settledSignature"));
+            if (!settledSignature.isBlank()) {
+                authoritativeContent.put("settledSignature", settledSignature);
+            }
+            String shotProtocol = asString(submittedContent.get("shotProtocol"));
+            if (!shotProtocol.isBlank()) {
+                authoritativeContent.put("shotProtocol", shotProtocol);
+            }
+        }
+        return authoritativeContent;
     }
 
     public synchronized void resetTurnTimer(String roomId) {

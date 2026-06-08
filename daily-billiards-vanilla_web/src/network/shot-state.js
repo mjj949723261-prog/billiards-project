@@ -1,6 +1,7 @@
 import { Vec2 } from '../math.js'
 
 const BALL_STATE_PRECISION = 100
+const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key)
 
 function ballIdOf(ballLike) {
   const type = ballLike.type || 'unknown'
@@ -87,6 +88,23 @@ export function buildSettledSnapshotPayload(game) {
     balls: denormalizeBallState(normalized),
     stateHash: buildBallStateHash(normalized),
   }
+}
+
+export function buildAuthoritySafeSyncPayload(game, options = {}) {
+  const payload = {
+    ...buildSettledSnapshotPayload(game),
+  }
+
+  if (options.syncKind) payload.syncKind = options.syncKind
+  if (options.isLive === true) payload.isLive = true
+  if (hasOwn(options, 'ballInHand')) payload.ballInHand = options.ballInHand === true
+  if (options.ballInHandZone) payload.ballInHandZone = options.ballInHandZone
+  if (hasOwn(options, 'settledAt')) payload.settledAt = options.settledAt
+  if (options.settledSignature) payload.settledSignature = options.settledSignature
+  if (options.sourceShotId) payload.sourceShotId = options.sourceShotId
+  if (options.shotProtocol) payload.shotProtocol = options.shotProtocol
+
+  return payload
 }
 
 export function createShotEndReport(game, senderRole = 'shooter') {

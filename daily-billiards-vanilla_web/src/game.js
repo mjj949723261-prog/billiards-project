@@ -40,7 +40,7 @@ import { getPocketVisualCenters } from './render/table-renderer.js?v=20260512_ta
 import { updateGameUi, updateTimerUi } from './ui/dom-ui.js'
 import { GameClient } from './network/game-client.js?v=20260509_room_join_snapshot_fix'
 import { applyStatusSync, createStatusSyncSnapshot } from './network/state-sync.js'
-import { buildSettledSnapshotPayload, createShotEndReport, snapshotStateFromRoomPayload } from './network/shot-state.js'
+import { buildAuthoritySafeSyncPayload, buildSettledSnapshotPayload, createShotEndReport, snapshotStateFromRoomPayload } from './network/shot-state.js'
 
 const DEBUG_JITTER = typeof window !== 'undefined' && window.location.hash.includes('debug-jitter')
 
@@ -524,14 +524,13 @@ export class BilliardsGame {
    * @returns {Object} settled 状态快照。
    */
   createSettledSyncSnapshot() {
-    return {
-      ...this.getGameStateSnapshot(),
+    return buildAuthoritySafeSyncPayload(this, {
       syncKind: 'settled',
       settledAt: Date.now(),
       settledSignature: this.createSettledSignature(),
       sourceShotId: this.lastAppliedShotId,
       shotProtocol: this.lastKnownShotProtocol,
-    }
+    })
   }
 
   /**
@@ -540,11 +539,12 @@ export class BilliardsGame {
    * @returns {Object} live placement 快照。
    */
   createLivePlacementSnapshot() {
-    return {
-      ...this.getGameStateSnapshot(),
+    return buildAuthoritySafeSyncPayload(this, {
       isLive: true,
       syncKind: 'live-placement',
-    }
+      ballInHand: this.ballInHand,
+      ballInHandZone: this.ballInHandZone,
+    })
   }
 
   /**
@@ -553,10 +553,11 @@ export class BilliardsGame {
    * @returns {Object} placement commit 快照。
    */
   createPlacementCommitSnapshot() {
-    return {
-      ...this.getGameStateSnapshot(),
+    return buildAuthoritySafeSyncPayload(this, {
       syncKind: 'ball-in-hand-commit',
-    }
+      ballInHand: false,
+      ballInHandZone: 'table',
+    })
   }
 
   /**

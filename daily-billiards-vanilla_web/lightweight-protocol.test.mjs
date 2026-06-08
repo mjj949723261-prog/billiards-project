@@ -7,7 +7,8 @@ import { getPocketVisualCenters } from './src/render/table-renderer.js'
 import { 
   normalizeBallStateFromBalls, 
   buildBallStateHash, 
-  createShotEndReport 
+  createShotEndReport,
+  buildAuthoritySafeSyncPayload,
 } from './src/network/shot-state.js'
 
 test('Ball state normalization is deterministic', () => {
@@ -53,6 +54,39 @@ test('Shot end report captures physics state correctly', () => {
   assert.equal(report.firstContactBallId, 'solid:1')
   assert.equal(report.railContacts, 2)
   assert.ok(report.finalStateHash.includes('cue:cue:0:0:0:0:0'))
+})
+
+test('authority-safe sync payload excludes client-owned rule state', () => {
+  const game = {
+    balls: [
+      new Ball(0, 0, '#fff', 'cue', 'cue'),
+      new Ball(100, 0, '#f00', 'solid', '1'),
+    ],
+    currentPlayer: 2,
+    scores: { 1: 9, 2: 3 },
+    playerGroups: { 1: 'solid', 2: 'stripe' },
+    ballInHand: true,
+    ballInHandZone: 'table',
+    isBreakShot: false,
+    isGameOver: true,
+  }
+
+  const payload = buildAuthoritySafeSyncPayload(game, {
+    syncKind: 'ball-in-hand-commit',
+    ballInHand: false,
+    ballInHandZone: 'table',
+  })
+
+  assert.equal(payload.syncKind, 'ball-in-hand-commit')
+  assert.equal(payload.ballInHand, false)
+  assert.equal(payload.ballInHandZone, 'table')
+  assert.ok(Array.isArray(payload.balls))
+  assert.equal(typeof payload.stateHash, 'string')
+  assert.equal('currentPlayer' in payload, false)
+  assert.equal('scores' in payload, false)
+  assert.equal('playerGroups' in payload, false)
+  assert.equal('isFinished' in payload, false)
+  assert.equal('winner' in payload, false)
 })
 
 test('Visual-Physical separation: renderPos follows physicsPos', () => {
