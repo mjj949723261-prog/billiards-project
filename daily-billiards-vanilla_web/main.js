@@ -7,7 +7,7 @@
 import { bootstrapGame } from './src/game.js?v=20260513_canvas_aim_follow'
 import { applyLayoutMode } from './src/layout/mode.js'
 import { GameClient } from './src/network/game-client.js?v=20260509_room_join_snapshot_fix'
-import { resolveRoomEntry } from './src/network/session-entry.js'
+import { isAutoMatchPath, resolveRoomEntry } from './src/network/session-entry.js'
 import { AuthService } from './src/network/auth-service.js'
 import {
     clearOverlayError,
@@ -17,9 +17,11 @@ import {
     showMatchmakingView,
     showOverlay,
     showOverlayError,
+    updateMatchmakingElapsed,
 } from './src/ui/overlay-views.js'
 import { bindAuthActions } from './src/ui/auth-controller.js'
 import { bindLobbyActions, renderLobbyProfile } from './src/ui/lobby-controller.js'
+import { ensureMatchmakingPanel } from './src/ui/matchmaking-panel.js'
 
 const UI_DEBUG_FLAGS = (() => {
     const hash = window.location?.hash || ''
@@ -41,6 +43,25 @@ function uiDebugLog(channel, ...args) {
 
 function logCueRespawnFlow(stage, payload = {}) {
     console.log(`[CueRespawnFlow] ${stage}`, payload)
+}
+
+let matchmakingStartedAt = 0;
+let matchmakingElapsedTimer = null;
+
+function startMatchmakingTimer() {
+    stopMatchmakingTimer();
+    matchmakingStartedAt = Date.now();
+    updateMatchmakingElapsed(matchmakingStartedAt);
+    matchmakingElapsedTimer = window.setInterval(() => {
+        updateMatchmakingElapsed(matchmakingStartedAt);
+    }, 1000);
+}
+
+function stopMatchmakingTimer() {
+    if (matchmakingElapsedTimer) {
+        window.clearInterval(matchmakingElapsedTimer);
+        matchmakingElapsedTimer = null;
+    }
 }
 
 /** @global 将 GameClient 挂载到全局窗口对象，方便调试和跨模块访问。 */
@@ -84,6 +105,7 @@ function leaveRoomToLobby() {
         return;
     }
     GameClient.cancelMatchmaking();
+    stopMatchmakingTimer();
     showOverlay();
     showLobbyView();
     clearOverlayError();
@@ -96,6 +118,7 @@ function startMatchmaking(requestedRoomId = '') {
     const nick = authUser?.nickname || GameClient.nickname || '游客玩家';
 
     clearOverlayError();
+    startMatchmakingTimer();
     showMatchmakingView(
         rid ? `正在加入房间 ${rid}...` : '正在寻找对手...',
         rid
@@ -105,12 +128,14 @@ function startMatchmaking(requestedRoomId = '') {
                 footnote: '连上房间后会自动等待对手就位。',
                 roomId: rid,
                 state: 'joining-room',
+                cancelLabel: '取消匹配',
             }
             : {
                 title: '正在寻找对手',
                 badge: '匹配中',
-                footnote: '系统正在为你寻找在线对手。',
+                footnote: '',
                 state: 'matching',
+                cancelLabel: '取消匹配',
             },
     );
 
@@ -124,12 +149,14 @@ function startMatchmaking(requestedRoomId = '') {
                     footnote: '连上房间后会自动等待对手就位。',
                     roomId: rid,
                     state: 'joining-room',
+                    cancelLabel: '取消匹配',
                 }
                 : {
                     title: '正在寻找对手',
                     badge: '匹配中',
-                    footnote: '系统正在为你寻找在线对手。',
+                    footnote: '',
                     state: 'matching',
+                    cancelLabel: '取消匹配',
                 },
         );
     }, rid || null);
@@ -175,16 +202,17 @@ window.handleGameStart = (room) => {
         showMatchmakingView('已进入房间，正在等待对手。', {
             title: '等待对手加入',
             badge: '已进房',
-            footnote: '分享房间号给好友，对方进入后将自动开局。',
-            roomId,
+            footnote: '',
             state: 'waiting-opponent',
-            cancelLabel: '返回大厅',
+            cancelLabel: '取消匹配',
+            queueCount: roomData.matchmakingQueueCount,
         });
         return;
     }
 
     // 只有状态明确为 PLAYING 时，才允许关闭遮罩并初始化/开始游戏
     uiDebugLog('roomFlow', '[UI] Transition to game view', { status, roomId });
+    stopMatchmakingTimer();
     showGameView();
 
     // --- 核心修复：只有在 PLAYING 时才初始化游戏，防止 WAITING 时 Canvas 背景露出 ---
@@ -591,6 +619,7 @@ window.handleTurnSwitch = (data) => {
  */
 window.handleConnectionError = (message) => {
     GameClient.cancelMatchmaking();
+    stopMatchmakingTimer();
     showLobbyView();
     const errorMessage = message || '连接游戏服务器失败，请确保后端服务已启动';
     showMatchmakingView(errorMessage, {
@@ -646,8 +675,11 @@ window.handleRoomError = (message) => {
 };
 
 // 绑定 UI 事件
+ensureMatchmakingPanel();
 syncLayoutMode();
 window.addEventListener('resize', syncLayoutMode);
+const isStandaloneAutoMatchEntry = isAutoMatchPath(window.location.pathname);
+document.body.classList.toggle('auto-match-entry', isStandaloneAutoMatchEntry);
 
 /**
  * 更新身份面板的显示状态（登录前 vs 登录后）
@@ -657,7 +689,7 @@ function updateAuthUI() {
     if (AuthService.isLoggedIn()) {
         renderLobbyProfile(AuthService.getUser());
         showLobbyView();
-    } else if (roomFromUrl) {
+    } else if (roomFromUrl || isStandaloneAutoMatchEntry) {
         renderLobbyProfile({ nickname: '游客玩家', username: 'guest' });
         showLobbyView();
     } else {
@@ -712,14 +744,16 @@ document.getElementById('btn-rematch').addEventListener('click', () => {
     document.getElementById('btn-rematch').disabled = true;
 });
 
-document.getElementById('btn-cancel').addEventListener('click', () => {
+document.getElementById('btn-cancel')?.addEventListener('click', () => {
     GameClient.cancelMatchmaking();
+    stopMatchmakingTimer();
     updateAuthUI();
     clearOverlayError();
 });
 
-document.getElementById('btn-match-back').addEventListener('click', () => {
+document.getElementById('btn-match-back')?.addEventListener('click', () => {
     GameClient.cancelMatchmaking();
+    stopMatchmakingTimer();
     updateAuthUI();
     clearOverlayError();
 });
@@ -734,7 +768,7 @@ document.getElementById('btn-settings')?.addEventListener('click', () => {
     }
 });
 
-document.getElementById('btn-copy-room').addEventListener('click', async () => {
+document.getElementById('btn-copy-room')?.addEventListener('click', async () => {
     const roomId = document.getElementById('room-id-val').innerText.trim();
     if (!roomId) return;
     try {
@@ -752,7 +786,7 @@ const urlParams = new URLSearchParams(window.location.search);
 const devView = urlParams.get('dev');
 const roomFromUrl = urlParams.get('room');
 const lastRoomId = localStorage.getItem('billiards_room_id');
-const roomEntry = resolveRoomEntry(roomFromUrl, lastRoomId);
+const roomEntry = resolveRoomEntry(roomFromUrl, lastRoomId, window.location.pathname);
 
 if (devView === 'play') {
     showGameView();
@@ -861,4 +895,6 @@ if (roomEntry.autoJoinRoomId) {
     GameClient.connect(finalNick, () => {
         uiDebugLog('roomFlow', '[UI] Connecting to room', { roomId: targetRoom });
     }, targetRoom);
+} else if (roomEntry.autoMatch) {
+    startMatchmaking('');
 }

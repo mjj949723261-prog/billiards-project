@@ -91,7 +91,8 @@ export const AuthService = {
             id: authData.id,
             username: authData.username,
             nickname: authData.nickname,
-            email: authData.email
+            email: authData.email,
+            rankPoints: authData.rankPoints
         }));
     },
 

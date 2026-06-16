@@ -1,5 +1,6 @@
 package com.billiards.game.service;
 
+import com.billiards.game.entity.UserStats;
 import com.billiards.game.model.BilliardsRoom;
 import com.billiards.game.repository.RoomRepository;
 import com.billiards.game.repository.UserStatsMapper;
@@ -137,6 +138,60 @@ class RoomServiceTest {
     }
 
     @Test
+    void autoMatchPrefersWaitingRoomWithCloserRankPoints() {
+        BilliardsRoom closeRoom = new BilliardsRoom();
+        closeRoom.setRoomId("ROOM-CLOSE");
+        closeRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        closeRoom.getPlayerIds().add("u_2");
+        closeRoom.setWaitingSince(1_000L);
+        closeRoom.setCreatedAt(100L);
+
+        BilliardsRoom farRoom = new BilliardsRoom();
+        farRoom.setRoomId("ROOM-FAR");
+        farRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        farRoom.getPlayerIds().add("u_3");
+        farRoom.setWaitingSince(900L);
+        farRoom.setCreatedAt(90L);
+
+        when(roomRepository.findAll()).thenReturn(List.of(closeRoom, farRoom));
+        when(userStatsMapper.findByUserId(1L)).thenReturn(stats(1L, 1030));
+        when(userStatsMapper.findByUserId(2L)).thenReturn(stats(2L, 1000));
+        when(userStatsMapper.findByUserId(3L)).thenReturn(stats(3L, 1780));
+
+        roomService.processJoin("u_1", null, "接近分段玩家");
+
+        assertEquals(List.of("u_2", "u_1"), closeRoom.getPlayerIds());
+        assertEquals(1, farRoom.getPlayerIds().size());
+        assertEquals("u_3", farRoom.getPlayerIds().get(0));
+    }
+
+    @Test
+    void guestAutoMatchUsesDefaultRankPointsWhenChoosingRoom() {
+        BilliardsRoom balancedRoom = new BilliardsRoom();
+        balancedRoom.setRoomId("ROOM-BALANCED");
+        balancedRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        balancedRoom.getPlayerIds().add("u_8");
+        balancedRoom.setWaitingSince(1_000L);
+        balancedRoom.setCreatedAt(100L);
+
+        BilliardsRoom highRankRoom = new BilliardsRoom();
+        highRankRoom.setRoomId("ROOM-HIGH");
+        highRankRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        highRankRoom.getPlayerIds().add("u_9");
+        highRankRoom.setWaitingSince(800L);
+        highRankRoom.setCreatedAt(80L);
+
+        when(roomRepository.findAll()).thenReturn(List.of(balancedRoom, highRankRoom));
+        when(userStatsMapper.findByUserId(8L)).thenReturn(stats(8L, 980));
+        when(userStatsMapper.findByUserId(9L)).thenReturn(stats(9L, 1500));
+
+        roomService.processJoin("guest_abc123", null, "游客玩家");
+
+        assertEquals(List.of("u_8", "guest_abc123"), balancedRoom.getPlayerIds());
+        assertEquals(List.of("u_9"), highRankRoom.getPlayerIds());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void adjudicateShotRespawnsCueBallWhenFoulGrantsBallInHand() throws Exception {
         BilliardsRoom room = new BilliardsRoom();
@@ -254,5 +309,11 @@ class RoomServiceTest {
         ball.put("vy", vy);
         ball.put("pocketed", pocketed);
         return ball;
+    }
+
+    private static UserStats stats(Long userId, int rankPoints) {
+        UserStats stats = new UserStats(userId);
+        stats.setRankPoints(rankPoints);
+        return stats;
     }
 }

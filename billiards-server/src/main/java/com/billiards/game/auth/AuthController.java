@@ -1,6 +1,7 @@
 package com.billiards.game.auth;
 
 import com.billiards.game.entity.User;
+import com.billiards.game.entity.UserStats;
 import com.billiards.game.repository.UserMapper;
 import com.billiards.game.repository.UserStatsMapper;
 import com.billiards.game.security.JwtUtils;
@@ -45,12 +46,15 @@ public class AuthController {
 
         UserDetails userDetails = (UserDetails) authentication.getPrincipal();
         User user = userMapper.findByUsername(userDetails.getUsername());
+        UserStats userStats = userStatsMapper.findByUserId(user.getId());
+        int rankPoints = userStats != null ? userStats.getRankPoints() : 1000;
 
         return ResponseEntity.ok(new JwtResponse(jwt,
                 user.getId(),
                 user.getUsername(),
                 user.getEmail(),
-                user.getNickname()));
+                user.getNickname(),
+                rankPoints));
     }
 
     @PostMapping("/register")
@@ -115,13 +119,15 @@ public class AuthController {
         private String username;
         private String email;
         private String nickname;
+        private int rankPoints;
 
-        public JwtResponse(String accessToken, Long id, String username, String email, String nickname) {
+        public JwtResponse(String accessToken, Long id, String username, String email, String nickname, int rankPoints) {
             this.token = accessToken;
             this.id = id;
             this.username = username;
             this.email = email;
             this.nickname = nickname;
+            this.rankPoints = rankPoints;
         }
 
         public String getToken() { return token; }
@@ -136,6 +142,8 @@ public class AuthController {
         public void setEmail(String email) { this.email = email; }
         public String getNickname() { return nickname; }
         public void setNickname(String nickname) { this.nickname = nickname; }
+        public int getRankPoints() { return rankPoints; }
+        public void setRankPoints(int rankPoints) { this.rankPoints = rankPoints; }
     }
 
     public static class MessageResponse {

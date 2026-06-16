@@ -8,7 +8,8 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # 无颜色
 
-BASE_DIR=$(pwd)
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+BASE_DIR="$SCRIPT_DIR"
 BACKEND_DIR="$BASE_DIR/billiards-server"
 FRONTEND_DIR="$BASE_DIR/daily-billiards-vanilla_web"
 
@@ -57,7 +58,7 @@ fi
 cd "$BACKEND_DIR" || exit
 nohup mvn spring-boot:run > "$BASE_DIR/backend.log" 2>&1 &
 
-# 5. 启动前端 (Python SimpleHTTP)
+# 5. 启动前端 (支持 /marry 等前端路由回退)
 echo -e "${GREEN}🌐 正在启动前端页面 (8081)...${NC}"
 if [ ! -d "$FRONTEND_DIR" ]; then
     echo -e "${RED}❌ 错误: 找不到前端目录 $FRONTEND_DIR${NC}"
@@ -65,7 +66,7 @@ if [ ! -d "$FRONTEND_DIR" ]; then
 fi
 
 cd "$FRONTEND_DIR" || exit
-nohup python3 -m http.server 8081 > "$BASE_DIR/frontend.log" 2>&1 &
+nohup python3 dev-no-cache-server.py 8081 > "$BASE_DIR/frontend.log" 2>&1 &
 
 # 6. 等待服务就绪 (轮询检查)
 echo -n "⏳ 正在等待服务响应"
@@ -88,6 +89,7 @@ LOCAL_IP=$(ipconfig getifaddr en0 || ifconfig | grep "inet " | grep -v 127.0.0.1
 echo -e "${GREEN}==========================================${NC}"
 echo -e "${GREEN}🎉 启动成功！服务已就绪。${NC}"
 echo -e "🖥️  电脑访问: ${YELLOW}http://localhost:8081${NC}"
+echo -e "🎱 自动匹配: ${YELLOW}http://localhost:8081/marry${NC}"
 echo -e "📱 手机访问: ${YELLOW}http://$LOCAL_IP:8081${NC}"
 echo -e "${GREEN}==========================================${NC}"
 echo -e "📄 后端日志: tail -f backend.log"

@@ -19,11 +19,12 @@ function deriveLobbyStats(seedSource = '') {
 export function renderLobbyProfile(user) {
   const profile = user || { username: 'guest', nickname: '游客玩家' }
   const stats = deriveLobbyStats(profile.username || profile.nickname)
+  const rankPoints = Number.isFinite(Number(profile.rankPoints)) ? Number(profile.rankPoints) : stats.score
 
   document.getElementById('display-nickname').textContent = profile.nickname || '玩家'
   document.getElementById('display-username').textContent = `@${profile.username || 'guest'}`
   document.getElementById('display-rank').textContent = stats.heroValue
-  document.getElementById('display-score').textContent = stats.score
+  document.getElementById('display-score').textContent = rankPoints
   document.getElementById('display-winrate').textContent = stats.winrate
   document.getElementById('display-total-games').textContent = stats.totalGames
 }

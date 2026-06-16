@@ -6,6 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
+  <base href="/">
   <title>双人台球</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231a5c39'/%3E%3Ccircle cx='32' cy='32' r='14' fill='white'/%3E%3Ccircle cx='26' cy='26' r='4' fill='%23d8d8d8'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css?v=20260512_table_surface_restore">
@@ -196,44 +197,6 @@
       <div id="lobby-error-msg" class="hidden"></div>
     </div>
 
-    <div id="matchmaking-panel" class="panel hidden" data-state="matching">
-      <div class="matchmaking-backdrop"></div>
-      <div class="matchmaking-shell">
-        <div class="matchmaking-dialog">
-          <div class="matchmaking-dialog-top">
-            <button id="btn-match-back" type="button" class="match-dialog-chip subtle">返回大厅</button>
-            <span id="matchmaking-badge" class="match-dialog-chip active">匹配中</span>
-          </div>
-
-          <div class="matchmaking-stage">
-            <div class="matchmaking-status-pane">
-              <div class="matchmaking-spinner-wrap">
-                <div class="spinner"></div>
-              </div>
-              <div class="matchmaking-dialog-body">
-                <h2 id="matchmaking-title">正在匹配对手...</h2>
-                <p id="match-status">正在连接游戏服务器...</p>
-              </div>
-            </div>
-
-            <div class="matchmaking-side-pane">
-              <div id="current-room-display" class="matchmaking-room-card hidden">
-                <div class="matchmaking-room-copy">
-                  <span class="matchmaking-room-label">当前房间号</span>
-                  <strong id="room-id-val">----</strong>
-                </div>
-                <button id="btn-copy-room" type="button" class="match-dialog-chip">复制房间号</button>
-              </div>
-
-              <div class="matchmaking-actions">
-                <button id="btn-cancel" class="matchmaking-primary-action">取消</button>
-                <p id="matchmaking-footnote" class="matchmaking-footnote">匹配成功后将自动进入对局。</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
   </div>
 

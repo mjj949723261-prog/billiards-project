@@ -2,9 +2,18 @@
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 import sys
+from urllib.parse import urlparse
 
 
 class NoCacheHandler(SimpleHTTPRequestHandler):
+    def send_head(self):
+        parsed_path = urlparse(self.path)
+        requested_path = parsed_path.path
+        local_path = self.translate_path(requested_path)
+        if requested_path != "/" and not os.path.exists(local_path):
+            self.path = "/index.html"
+        return super().send_head()
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.send_header("Pragma", "no-cache")

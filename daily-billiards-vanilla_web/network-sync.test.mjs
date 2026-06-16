@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { resolveRoomEntry } from './src/network/session-entry.js'
+import { isAutoMatchPath, resolveRoomEntry } from './src/network/session-entry.js'
 import { getRenderedCuePullDistance, getRenderedCuePowerRatio, shouldRenderAimGuides, resolveTableSurfaceSourceRect } from './src/render/table-renderer.js'
 import { applyStatusSync, createStatusSyncSnapshot } from './src/network/state-sync.js'
 import { Vec2 } from './src/math.js'
@@ -134,13 +134,25 @@ test('frontend physics does not switch players locally when timer expires', asyn
 test('only explicit room links auto join; prior room is suggestion only', () => {
   assert.deepEqual(resolveRoomEntry('ABCD1234', 'OLDROOM'), {
     autoJoinRoomId: 'ABCD1234',
+    autoMatch: false,
     suggestedRoomId: 'ABCD1234',
   })
 
   assert.deepEqual(resolveRoomEntry(null, 'OLDROOM'), {
     autoJoinRoomId: null,
+    autoMatch: false,
     suggestedRoomId: 'OLDROOM',
   })
+
+  assert.deepEqual(resolveRoomEntry(null, 'OLDROOM', '/marry'), {
+    autoJoinRoomId: null,
+    autoMatch: true,
+    suggestedRoomId: '',
+  })
+
+  assert.equal(isAutoMatchPath('/marry'), true)
+  assert.equal(isAutoMatchPath('/marry/'), true)
+  assert.equal(isAutoMatchPath('/match'), false)
 })
 
 test('JOIN messages for a playing room also transition the UI into game state', async () => {
@@ -1193,10 +1205,12 @@ test('main entry delegates auth and lobby concerns to dedicated ui modules', () 
   assert.match(source, /from '\.\/src\/ui\/overlay-views\.js'/)
   assert.match(source, /from '\.\/src\/ui\/auth-controller\.js'/)
   assert.match(source, /from '\.\/src\/ui\/lobby-controller\.js'/)
+  assert.match(source, /isAutoMatchPath/)
   assert.match(source, /function startMatchmaking\(requestedRoomId = ''\)/)
   assert.match(source, /bindAuthActions\(\{/)
   assert.match(source, /bindLobbyActions\(\{/)
   assert.match(source, /showLobbyView\(\)/)
+  assert.match(source, /roomEntry\.autoMatch/)
 })
 
 test('main entry supports a dev URL flag for direct play view access', () => {

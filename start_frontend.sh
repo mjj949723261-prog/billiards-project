@@ -43,7 +43,7 @@ if [ ! -d "$FRONTEND_DIR" ]; then
 fi
 
 cd "$FRONTEND_DIR" || exit
-nohup python3 -m http.server 8081 > "$BASE_DIR/frontend.log" 2>&1 &
+nohup python3 dev-no-cache-server.py 8081 > "$BASE_DIR/frontend.log" 2>&1 &
 
 echo -n "⏳ 正在等待前端服务响应"
 MAX_RETRIES=15
@@ -64,6 +64,7 @@ LOCAL_IP=$(ipconfig getifaddr en0 || ifconfig | grep "inet " | grep -v 127.0.0.1
 echo -e "${GREEN}==========================================${NC}"
 echo -e "${GREEN}🎉 前端启动成功！${NC}"
 echo -e "🖥️  电脑访问: ${YELLOW}http://localhost:8081${NC}"
+echo -e "🎱 自动匹配: ${YELLOW}http://localhost:8081/marry${NC}"
 echo -e "📱 手机访问: ${YELLOW}http://$LOCAL_IP:8081${NC}"
 echo -e "${GREEN}==========================================${NC}"
 echo -e "📄 前端日志: tail -f frontend.log"

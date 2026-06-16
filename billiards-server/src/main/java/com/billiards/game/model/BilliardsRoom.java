@@ -26,6 +26,12 @@ public class BilliardsRoom {
     
     /** 房间当前的游戏状态 (等待中、进行中、已结束) */
     private GameStatus status = GameStatus.WAITING;
+
+    /** 房间创建时间，用于自动匹配时稳定排序。 */
+    private long createdAt;
+
+    /** 当前这一轮等待开始的时间戳；0 表示当前不处于可匹配等待中。 */
+    private long waitingSince;
     
     /** 当前回合开始的时间戳 (毫秒) */
     private long turnStartTime;
@@ -113,7 +119,10 @@ public class BilliardsRoom {
      * 初始化房间时自动生成一个唯一的 8 位短字符串作为 RoomID
      */
     public BilliardsRoom() {
+        long now = System.currentTimeMillis();
         this.roomId = UUID.randomUUID().toString().substring(0, 8);
+        this.createdAt = now;
+        this.waitingSince = 0L;
     }
 
     /**
@@ -127,12 +136,16 @@ public class BilliardsRoom {
         
         // 检查房间人数是否已满
         if (playerIds.size() < MAX_PLAYERS) {
+            if (playerIds.isEmpty()) {
+                this.waitingSince = System.currentTimeMillis();
+            }
             playerIds.add(playerId);
             // 当人满(2人)时，自动将状态切换为正在对局，并随机/顺序指定第一个出杆者
             if (playerIds.size() == MAX_PLAYERS) {
                 this.status = GameStatus.PLAYING;
                 this.currentTurnPlayerId = playerIds.get(0); 
                 this.turnStartTime = System.currentTimeMillis();
+                this.waitingSince = 0L;
             }
             return true;
         }
@@ -148,6 +161,7 @@ public class BilliardsRoom {
         // 默认让第一名玩家先开球
         this.currentTurnPlayerId = playerIds.get(0); 
         this.turnStartTime = System.currentTimeMillis();
+        this.waitingSince = 0L;
         this.turnId = 1L;
         this.stateVersion = 1L;
         this.stateHash = "INITIAL";
@@ -187,6 +201,12 @@ public class BilliardsRoom {
 
     public GameStatus getStatus() { return status; }
     public void setStatus(GameStatus status) { this.status = status; }
+
+    public long getCreatedAt() { return createdAt; }
+    public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }
+
+    public long getWaitingSince() { return waitingSince; }
+    public void setWaitingSince(long waitingSince) { this.waitingSince = waitingSince; }
 
     public long getTurnStartTime() { return turnStartTime; }
     public void setTurnStartTime(long turnStartTime) { this.turnStartTime = turnStartTime; }
