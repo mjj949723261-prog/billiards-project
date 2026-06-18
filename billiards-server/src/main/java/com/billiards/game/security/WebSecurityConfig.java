@@ -56,7 +56,7 @@ public class WebSecurityConfig {
                 .authorizeHttpRequests(auth ->
                         auth.requestMatchers("/api/auth/**").permitAll()
                                 .requestMatchers("/game-socket/**").permitAll() // WebSocket handshake is usually permitted or handled separately
-                                .requestMatchers("/index.html", "/", "/static/**", "/*.js", "/*.css", "/*.mjs").permitAll()
+                                .requestMatchers("/index.html", "/", "/marry", "/marry/", "/static/**", "/*.js", "/*.css", "/*.mjs").permitAll()
                                 .anyRequest().authenticated()
                 );
 

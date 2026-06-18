@@ -27,6 +27,24 @@ public class BilliardsRoom {
     /** 房间当前的游戏状态 (等待中、进行中、已结束) */
     private GameStatus status = GameStatus.WAITING;
 
+    /** 房间来源类型；自动匹配房和私密/邀请房必须分开，避免队列统计和匹配串房。 */
+    private MatchType matchType = MatchType.PRIVATE;
+
+    /** 自动匹配入队时固化的积分快照，避免匹配时反复查询等待玩家积分。 */
+    private int matchRankPoints = 1000;
+
+    /** 平台游戏标识；当前服务默认是台球，后续可迁移到平台匹配队列。 */
+    private String matchGameId = "billiards";
+
+    /** 匹配模式标识；当前默认 8 球。 */
+    private String matchMode = "eight-ball";
+
+    /** 匹配区域标识；当前默认全局。 */
+    private String matchRegion = "global";
+
+    /** 自动匹配入队时间戳。 */
+    private long matchmakingEnqueuedAt;
+
     /** 房间创建时间，用于自动匹配时稳定排序。 */
     private long createdAt;
 
@@ -202,6 +220,24 @@ public class BilliardsRoom {
     public GameStatus getStatus() { return status; }
     public void setStatus(GameStatus status) { this.status = status; }
 
+    public MatchType getMatchType() { return matchType; }
+    public void setMatchType(MatchType matchType) { this.matchType = matchType == null ? MatchType.PRIVATE : matchType; }
+
+    public int getMatchRankPoints() { return matchRankPoints; }
+    public void setMatchRankPoints(int matchRankPoints) { this.matchRankPoints = matchRankPoints; }
+
+    public String getMatchGameId() { return matchGameId; }
+    public void setMatchGameId(String matchGameId) { this.matchGameId = matchGameId; }
+
+    public String getMatchMode() { return matchMode; }
+    public void setMatchMode(String matchMode) { this.matchMode = matchMode; }
+
+    public String getMatchRegion() { return matchRegion; }
+    public void setMatchRegion(String matchRegion) { this.matchRegion = matchRegion; }
+
+    public long getMatchmakingEnqueuedAt() { return matchmakingEnqueuedAt; }
+    public void setMatchmakingEnqueuedAt(long matchmakingEnqueuedAt) { this.matchmakingEnqueuedAt = matchmakingEnqueuedAt; }
+
     public long getCreatedAt() { return createdAt; }
     public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }
 
@@ -300,5 +336,15 @@ public class BilliardsRoom {
         PAUSED,
         /** 对局已结算完成 */
         FINISHED
+    }
+
+    /**
+     * 房间匹配来源枚举。
+     */
+    public enum MatchType {
+        /** 自动匹配队列创建的房间，可以被其他自动匹配玩家补位。 */
+        AUTO_MATCH,
+        /** 指定房间号、邀请或私房创建的房间，不参与自动匹配队列。 */
+        PRIVATE
     }
 }

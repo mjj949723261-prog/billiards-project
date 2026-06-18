@@ -1,7 +1,6 @@
 package com.billiards.game.service;
 
 import com.billiards.game.config.WebSocketEventListener;
-import com.billiards.game.entity.UserStats;
 import com.billiards.game.model.BilliardsRoom;
 import com.billiards.game.model.GameMessage;
 import com.billiards.game.repository.RoomRepository;
@@ -44,12 +43,6 @@ public class RoomService {
     private static final int HEAD_STRING_X = -TABLE_WIDTH / 4;
     private static final int BALL_STATE_PRECISION = 100;
     private static final String SHOT_FINALIZE_TIMER_SUFFIX = ":shot-finalize";
-    private static final int DEFAULT_MATCH_RANK_POINTS = 1000;
-    private static final int MATCH_RANK_BASE_WINDOW = 150;
-    private static final int MATCH_RANK_WINDOW_STEP = 100;
-    private static final long MATCH_RANK_WINDOW_STEP_MS = 15_000L;
-    private static final int MATCH_RANK_WINDOW_MAX = 800;
-
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
 
@@ -61,6 +54,9 @@ public class RoomService {
 
     @Autowired
     private UserStatsMapper userStatsMapper;
+
+    @Autowired
+    private MatchmakingService matchmakingService;
 
     // 追踪房间进入 PAUSED 状态的时间戳 (roomId -> timestamp)
     private final Map<String, Long> roomPausedAt = new java.util.concurrent.ConcurrentHashMap<>();
@@ -87,12 +83,14 @@ public class RoomService {
                 room = roomRepository.findById(requestedRoomId).orElseGet(() -> {
                     BilliardsRoom r = new BilliardsRoom();
                     r.setRoomId(requestedRoomId);
+                    r.setMatchType(BilliardsRoom.MatchType.PRIVATE);
                     roomRepository.save(r);
                     return r;
                 });
             } else {
-                room = findBestAutoMatchRoom(playerId).orElseGet(() -> {
+                room = matchmakingService.findBestAutoMatchRoom(roomRepository.findAll(), playerId).orElseGet(() -> {
                     BilliardsRoom r = new BilliardsRoom();
+                    r.setMatchType(BilliardsRoom.MatchType.AUTO_MATCH);
                     roomRepository.save(r);
                     return r;
                 });
@@ -107,10 +105,15 @@ public class RoomService {
         BilliardsRoom.GameStatus oldStatus = room.getStatus();
         boolean reconnectingPausedRoom = oldStatus == BilliardsRoom.GameStatus.PAUSED
                 && room.getPlayerIds().contains(playerId);
+        boolean firstAutoMatchPlayer = room.getMatchType() == BilliardsRoom.MatchType.AUTO_MATCH
+                && room.getPlayerIds().isEmpty();
 
         if (room.addPlayer(playerId)) {
             if (reconnectingPausedRoom) {
                 log.info("玩家 {} 重新连接到房间 {}", playerId, room.getRoomId());
+            }
+            if (firstAutoMatchPlayer) {
+                matchmakingService.captureAutoMatchSnapshot(room, playerId);
             }
             room.getPlayerNames().put(playerId, resolveDisplayName(playerId, nickname));
             roomRepository.save(room);
@@ -1064,78 +1067,8 @@ public class RoomService {
         log.info("回收无人在线的暂停房间用于复用: roomId={}", room.getRoomId());
     }
 
-    private Optional<BilliardsRoom> findBestAutoMatchRoom(String joiningPlayerId) {
-        int joiningRankPoints = resolveRankPoints(joiningPlayerId);
-        long now = System.currentTimeMillis();
-        Map<String, Integer> rankCache = new HashMap<>();
-
-        return roomRepository.findAll().stream()
-                .filter(room -> room.getStatus() == BilliardsRoom.GameStatus.WAITING)
-                .filter(room -> room.getPlayerIds().size() < 2)
-                .min(Comparator
-                        .comparingInt((BilliardsRoom room) -> computeAutoMatchTier(room, joiningRankPoints, now, rankCache))
-                        .thenComparingInt(room -> Math.abs(resolveRoomRankAnchor(room, rankCache) - joiningRankPoints))
-                        .thenComparing(Comparator.comparingInt((BilliardsRoom room) -> room.getPlayerIds().size()).reversed())
-                        .thenComparingLong(room -> room.getWaitingSince() > 0 ? room.getWaitingSince() : Long.MAX_VALUE)
-                        .thenComparingLong(BilliardsRoom::getCreatedAt)
-                        .thenComparing(BilliardsRoom::getRoomId));
-    }
-
-    private int computeAutoMatchTier(BilliardsRoom room, int joiningRankPoints, long now, Map<String, Integer> rankCache) {
-        if (room.getPlayerIds().isEmpty()) {
-            return 2;
-        }
-
-        int rankGap = Math.abs(resolveRoomRankAnchor(room, rankCache) - joiningRankPoints);
-        long waitingSince = room.getWaitingSince();
-        long waitedMs = waitingSince > 0 ? Math.max(0, now - waitingSince) : 0;
-        int relaxedWindow = MATCH_RANK_BASE_WINDOW
-                + (int) ((waitedMs / MATCH_RANK_WINDOW_STEP_MS) * MATCH_RANK_WINDOW_STEP);
-        int allowedWindow = Math.min(MATCH_RANK_WINDOW_MAX, relaxedWindow);
-        return rankGap <= allowedWindow ? 0 : 1;
-    }
-
-    private int resolveRoomRankAnchor(BilliardsRoom room, Map<String, Integer> rankCache) {
-        if (room.getPlayerIds().isEmpty()) {
-            return DEFAULT_MATCH_RANK_POINTS;
-        }
-        return resolveRankPoints(room.getPlayerIds().get(0), rankCache);
-    }
-
-    private int resolveRankPoints(String playerId) {
-        return resolveRankPoints(playerId, new HashMap<>());
-    }
-
-    private int resolveRankPoints(String playerId, Map<String, Integer> rankCache) {
-        if (playerId == null || playerId.isBlank()) {
-            return DEFAULT_MATCH_RANK_POINTS;
-        }
-        if (rankCache.containsKey(playerId)) {
-            return rankCache.get(playerId);
-        }
-
-        int resolved = DEFAULT_MATCH_RANK_POINTS;
-        if (playerId.startsWith("u_")) {
-            try {
-                Long userId = Long.parseLong(playerId.substring(2));
-                UserStats stats = userStatsMapper.findByUserId(userId);
-                if (stats != null) {
-                    resolved = stats.getRankPoints();
-                }
-            } catch (Exception e) {
-                log.warn("读取玩家积分失败，回退默认分: playerId={}", playerId, e);
-            }
-        }
-
-        rankCache.put(playerId, resolved);
-        return resolved;
-    }
-
     private long countMatchmakingQueuePlayers() {
-        return roomRepository.findAll().stream()
-                .filter(room -> room.getStatus() == BilliardsRoom.GameStatus.WAITING)
-                .mapToLong(room -> room.getPlayerIds().size())
-                .sum();
+        return matchmakingService.countAutoMatchQueuedPlayers(roomRepository.findAll());
     }
 
 
@@ -1216,6 +1149,12 @@ public class RoomService {
         roomSync.put("playerIds", room.getPlayerIds());
         roomSync.put("playerNames", room.getPlayerNames());
         roomSync.put("matchmakingQueueCount", countMatchmakingQueuePlayers());
+        roomSync.put("matchType", room.getMatchType());
+        roomSync.put("matchRankPoints", room.getMatchRankPoints());
+        roomSync.put("matchGameId", room.getMatchGameId());
+        roomSync.put("matchMode", room.getMatchMode());
+        roomSync.put("matchRegion", room.getMatchRegion());
+        roomSync.put("matchmakingEnqueuedAt", room.getMatchmakingEnqueuedAt());
         roomSync.put("currentTurnPlayerId", room.getCurrentTurnPlayerId());
         roomSync.put("status", room.getStatus());
         roomSync.put("turnStartTime", room.getTurnStartTime());

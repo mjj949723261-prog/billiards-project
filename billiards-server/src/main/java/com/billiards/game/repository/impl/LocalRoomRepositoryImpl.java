@@ -54,6 +54,7 @@ public class LocalRoomRepositoryImpl implements RoomRepository {
         // 自动匹配时优先把玩家补进“已有 1 人在等”的房间，避免空房把队列打散。
         // 同类房间之间再按等待开始时间、创建时间排序，保证分配稳定且更公平。
         return rooms.values().stream()
+                .filter(r -> r.getMatchType() == BilliardsRoom.MatchType.AUTO_MATCH)
                 .filter(r -> r.getStatus() == BilliardsRoom.GameStatus.WAITING)
                 .filter(r -> r.getPlayerIds().size() < 2)
                 .sorted(Comparator

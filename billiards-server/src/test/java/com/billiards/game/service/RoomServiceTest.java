@@ -7,7 +7,6 @@ import com.billiards.game.repository.UserStatsMapper;
 import com.billiards.game.timer.TurnTimerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -42,13 +41,22 @@ class RoomServiceTest {
     @Mock
     private UserStatsMapper userStatsMapper;
 
-    @InjectMocks
+    private MatchmakingService matchmakingService;
+
     private RoomService roomService;
 
     @BeforeEach
     void setUp() {
         // 初始化 Mockito 注解
         MockitoAnnotations.openMocks(this);
+        matchmakingService = new MatchmakingService();
+        roomService = new RoomService();
+        inject(matchmakingService, "userStatsMapper", userStatsMapper);
+        inject(roomService, "messagingTemplate", messagingTemplate);
+        inject(roomService, "roomRepository", roomRepository);
+        inject(roomService, "turnTimerService", turnTimerService);
+        inject(roomService, "userStatsMapper", userStatsMapper);
+        inject(roomService, "matchmakingService", matchmakingService);
     }
 
     /**
@@ -142,6 +150,8 @@ class RoomServiceTest {
         BilliardsRoom closeRoom = new BilliardsRoom();
         closeRoom.setRoomId("ROOM-CLOSE");
         closeRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        closeRoom.setMatchType(BilliardsRoom.MatchType.AUTO_MATCH);
+        closeRoom.setMatchRankPoints(1000);
         closeRoom.getPlayerIds().add("u_2");
         closeRoom.setWaitingSince(1_000L);
         closeRoom.setCreatedAt(100L);
@@ -149,6 +159,8 @@ class RoomServiceTest {
         BilliardsRoom farRoom = new BilliardsRoom();
         farRoom.setRoomId("ROOM-FAR");
         farRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        farRoom.setMatchType(BilliardsRoom.MatchType.AUTO_MATCH);
+        farRoom.setMatchRankPoints(1780);
         farRoom.getPlayerIds().add("u_3");
         farRoom.setWaitingSince(900L);
         farRoom.setCreatedAt(90L);
@@ -170,6 +182,8 @@ class RoomServiceTest {
         BilliardsRoom balancedRoom = new BilliardsRoom();
         balancedRoom.setRoomId("ROOM-BALANCED");
         balancedRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        balancedRoom.setMatchType(BilliardsRoom.MatchType.AUTO_MATCH);
+        balancedRoom.setMatchRankPoints(980);
         balancedRoom.getPlayerIds().add("u_8");
         balancedRoom.setWaitingSince(1_000L);
         balancedRoom.setCreatedAt(100L);
@@ -177,6 +191,8 @@ class RoomServiceTest {
         BilliardsRoom highRankRoom = new BilliardsRoom();
         highRankRoom.setRoomId("ROOM-HIGH");
         highRankRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        highRankRoom.setMatchType(BilliardsRoom.MatchType.AUTO_MATCH);
+        highRankRoom.setMatchRankPoints(1500);
         highRankRoom.getPlayerIds().add("u_9");
         highRankRoom.setWaitingSince(800L);
         highRankRoom.setCreatedAt(80L);
@@ -189,6 +205,77 @@ class RoomServiceTest {
 
         assertEquals(List.of("u_8", "guest_abc123"), balancedRoom.getPlayerIds());
         assertEquals(List.of("u_9"), highRankRoom.getPlayerIds());
+    }
+
+    @Test
+    void autoMatchUsesStoredRoomRankSnapshotWithoutQueryingWaitingPlayers() {
+        BilliardsRoom closeRoom = new BilliardsRoom();
+        closeRoom.setRoomId("ROOM-CLOSE");
+        closeRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        closeRoom.setMatchType(BilliardsRoom.MatchType.AUTO_MATCH);
+        closeRoom.setMatchRankPoints(1000);
+        closeRoom.getPlayerIds().add("u_2");
+        closeRoom.setWaitingSince(1_000L);
+
+        BilliardsRoom farRoom = new BilliardsRoom();
+        farRoom.setRoomId("ROOM-FAR");
+        farRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        farRoom.setMatchType(BilliardsRoom.MatchType.AUTO_MATCH);
+        farRoom.setMatchRankPoints(1800);
+        farRoom.getPlayerIds().add("u_3");
+        farRoom.setWaitingSince(900L);
+
+        when(roomRepository.findAll()).thenReturn(List.of(closeRoom, farRoom));
+        when(userStatsMapper.findByUserId(1L)).thenReturn(stats(1L, 1030));
+
+        roomService.processJoin("u_1", null, "接近分段玩家");
+
+        assertEquals(List.of("u_2", "u_1"), closeRoom.getPlayerIds());
+        verify(userStatsMapper).findByUserId(1L);
+        verify(userStatsMapper, never()).findByUserId(2L);
+        verify(userStatsMapper, never()).findByUserId(3L);
+    }
+
+    @Test
+    void autoMatchDoesNotJoinPrivateWaitingRoom() {
+        BilliardsRoom privateRoom = new BilliardsRoom();
+        privateRoom.setRoomId("PRIVATE1");
+        privateRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        privateRoom.getPlayerIds().add("u_2");
+        privateRoom.setWaitingSince(1_000L);
+
+        when(roomRepository.findAll()).thenReturn(List.of(privateRoom));
+
+        roomService.processJoin("u_1", null, "自动匹配玩家");
+
+        assertEquals(List.of("u_2"), privateRoom.getPlayerIds());
+        verify(roomRepository, atLeastOnce()).save(argThat(room ->
+                room.getMatchType() == BilliardsRoom.MatchType.AUTO_MATCH
+                        && room.getPlayerIds().contains("u_1")));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void matchmakingQueueCountOnlyIncludesAutoMatchWaitingRooms() throws Exception {
+        BilliardsRoom autoRoom = new BilliardsRoom();
+        autoRoom.setRoomId("AUTO1");
+        autoRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        autoRoom.setMatchType(BilliardsRoom.MatchType.AUTO_MATCH);
+        autoRoom.getPlayerIds().add("u_1");
+
+        BilliardsRoom privateRoom = new BilliardsRoom();
+        privateRoom.setRoomId("PRIVATE1");
+        privateRoom.setStatus(BilliardsRoom.GameStatus.WAITING);
+        privateRoom.getPlayerIds().add("u_2");
+
+        when(roomRepository.findAll()).thenReturn(List.of(autoRoom, privateRoom));
+
+        Method buildRoomSnapshot = RoomService.class.getDeclaredMethod("buildRoomSnapshot", BilliardsRoom.class);
+        buildRoomSnapshot.setAccessible(true);
+        Map<String, Object> snapshot = (Map<String, Object>) buildRoomSnapshot.invoke(roomService, autoRoom);
+
+        assertEquals(1L, snapshot.get("matchmakingQueueCount"));
+        assertEquals(BilliardsRoom.MatchType.AUTO_MATCH, snapshot.get("matchType"));
     }
 
     @Test
@@ -315,5 +402,15 @@ class RoomServiceTest {
         UserStats stats = new UserStats(userId);
         stats.setRankPoints(rankPoints);
         return stats;
+    }
+
+    private static void inject(Object target, String fieldName, Object value) {
+        try {
+            java.lang.reflect.Field field = target.getClass().getDeclaredField(fieldName);
+            field.setAccessible(true);
+            field.set(target, value);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Failed to inject test dependency: " + fieldName, e);
+        }
     }
 }
