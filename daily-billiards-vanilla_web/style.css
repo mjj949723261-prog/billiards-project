@@ -66,10 +66,10 @@ canvas,
   --hud-floating-top: max(10px, var(--gameplay-safe-top) + 8px);
   --hud-floating-right: max(10px, var(--gameplay-safe-right) + 8px);
   --hud-floating-left: max(10px, var(--gameplay-safe-left) + 8px);
-  --hud-icon-button-size: 48px;
-  --hud-icon-button-radius: 16px;
-  --hud-icon-font-size: 22px;
-  --hud-icon-settings-font-size: 20px;
+  --hud-icon-button-size: 30px;
+  --hud-icon-button-radius: 10px;
+  --hud-icon-font-size: 16px;
+  --hud-icon-settings-font-size: 15px;
   --room-status-bottom: max(10px, var(--gameplay-safe-bottom) + 8px);
   --room-status-left: max(10px, var(--gameplay-safe-left) + 8px);
 }
@@ -162,7 +162,7 @@ body.layout-landscape.pointer-coarse.viewport-landscape #app-wrapper {
   width: var(--hud-main-width);
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, var(--hud-main-col-width)) auto minmax(0, var(--hud-main-col-width));
+  grid-template-columns: auto minmax(0, var(--hud-main-col-width)) auto minmax(0, var(--hud-main-col-width)) auto;
   align-items: center;
   gap: var(--hud-main-gap);
   justify-content: center;
@@ -173,20 +173,6 @@ body.layout-landscape.pointer-coarse.viewport-landscape #app-wrapper {
   justify-items: center;
   gap: 4px;
   min-width: var(--hud-center-min-width);
-}
-
-.hud-floating-actions {
-  position: absolute;
-  top: var(--hud-floating-top);
-  z-index: 8;
-}
-
-.hud-floating-actions-left {
-  left: var(--hud-floating-left);
-}
-
-.hud-floating-actions-right {
-  right: var(--hud-floating-right);
 }
 
 .room-status-corner {
@@ -200,6 +186,8 @@ body.layout-landscape.pointer-coarse.viewport-landscape #app-wrapper {
   position: relative;
   width: var(--hud-icon-button-size);
   height: var(--hud-icon-button-size);
+  min-width: var(--hud-icon-button-size);
+  min-height: var(--hud-icon-button-size);
   border: 1px solid rgba(255, 214, 102, 0.22);
   background:
     linear-gradient(180deg, rgba(24, 25, 31, 0.98) 0%, rgba(11, 12, 16, 0.96) 100%),

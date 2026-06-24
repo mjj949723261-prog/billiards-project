@@ -201,24 +201,13 @@
   </div>
 
   <div id="app-wrapper">
-    <div class="hud-floating-actions hud-floating-actions-left">
-      <button id="btn-leave-room" type="button" class="hud-icon-button hud-icon-button-back" aria-label="返回大厅" title="返回大厅">
-        <span class="hud-icon-symbol" aria-hidden="true">←</span>
-      </button>
-    </div>
-
-    <div class="hud-floating-actions hud-floating-actions-right">
-      <button id="btn-settings" type="button" class="hud-icon-button hud-icon-button-settings" aria-label="设置" title="设置">
-        <span class="hud-icon-symbol" aria-hidden="true">⚙</span>
-      </button>
-    </div>
-
-    <div class="room-status-corner">
-      <span class="network-indicator" id="network-indicator" data-state="online">网络正常</span>
-    </div>
 
     <header class="top-hud">
       <div class="top-hud-main">
+        <button id="btn-leave-room" type="button" class="hud-icon-button hud-icon-button-back" aria-label="返回大厅" title="返回大厅">
+          <span class="hud-icon-symbol" aria-hidden="true">←</span>
+        </button>
+
         <div id="player1-score" class="score-box hud-score-box active">
           <div class="power-bar"></div>
           <div class="player-main-head">
@@ -260,8 +249,16 @@
             </div>
           </div>
         </div>
+
+        <button id="btn-settings" type="button" class="hud-icon-button hud-icon-button-settings" aria-label="设置" title="设置">
+          <span class="hud-icon-symbol" aria-hidden="true">⚙</span>
+        </button>
       </div>
     </header>
+
+    <div class="room-status-corner">
+      <span class="network-indicator" id="network-indicator" data-state="online">网络正常</span>
+    </div>
 
     <main class="play-area">
       <aside class="control-column control-column-left" aria-label="力度控制">
