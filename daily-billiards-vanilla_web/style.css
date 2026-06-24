@@ -107,7 +107,7 @@ body {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   background:
     linear-gradient(180deg, rgba(20, 15, 11, 0.48) 0%, rgba(12, 10, 8, 0.74) 100%),
     url('./assets/room-home.png') center center / cover no-repeat;
@@ -175,11 +175,13 @@ body.layout-landscape.pointer-coarse.viewport-landscape #app-wrapper {
   min-width: var(--hud-center-min-width);
 }
 
+.bottom-hud {
+  padding: max(8px, var(--gameplay-safe-bottom) + 4px) max(10px, var(--gameplay-safe-left) + 8px);
+  z-index: 5;
+}
+
 .room-status-corner {
-  position: absolute;
-  left: var(--room-status-left);
-  bottom: var(--room-status-bottom);
-  z-index: 7;
+  display: inline-block;
 }
 
 .hud-icon-button {
