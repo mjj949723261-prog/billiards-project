@@ -25,6 +25,16 @@ if (tableSurfaceImage) {
   tableSurfaceImage.src = './assets/table-surface.png'
 }
 
+/**
+ * 计算台面纹理图在大画布上的裁剪源区域。
+ * 当前返回全图，作为抽象接口保留以支持后续的多皮肤裁剪扩展。
+ * 
+ * @param {number} imageWidth - 原始贴图宽度。
+ * @param {number} imageHeight - 原始贴图高度。
+ * @param {number} [targetWidth=LOGICAL_WIDTH] - 目标渲染宽度。
+ * @param {number} [targetHeight=LOGICAL_HEIGHT] - 目标渲染高度。
+ * @returns {Object} 包含 x, y, width, height 的裁剪源矩形定义。
+ */
 export function resolveTableSurfaceSourceRect(
   imageWidth,
   imageHeight,
@@ -41,6 +51,12 @@ export function resolveTableSurfaceSourceRect(
   }
 }
 
+/**
+ * 获取台球桌六个球袋在画布上的渲染视觉中心坐标。
+ * 相比物理碰撞的袋口位置微调了偏移，以保证视觉上球袋口与美术贴图对齐。
+ * 
+ * @returns {Vec2[]} 六个球袋的视觉中心坐标数组。
+ */
 export function getPocketVisualCenters() {
   // Pocket visuals are offset from the mathematical playfield corners so the rendered
   // jaws line up with the art, not just the idealized rectangular collision box.
@@ -64,11 +80,26 @@ export function getPocketVisualCenters() {
   ]
 }
 
+/**
+ * 判定当前帧是否应该为玩家绘制瞄准辅助线。
+ * 仅在轮到自己出杆且未播放对手同步状态时返回 true。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @param {boolean} [isMyTurn=GameClient.isMyTurn] - 是否为当前玩家的回合。
+ * @returns {boolean} 是否需要渲染辅助线。
+ */
 export function shouldRenderAimGuides(game, isMyTurn = GameClient.isMyTurn) {
   // 远端球杆展示和本地辅助线是两套语义，看到对手球杆时不应再叠加自己的预测线。
   return !game.showRemoteCue && isMyTurn
 }
 
+/**
+ * 获取当前应该渲染的球杆后撤拉伸距离。
+ * 支持在播放联机对手拉杆动作时返回对应的拉力后退像素。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例.
+ * @returns {number} 球杆拉拽像素距离。
+ */
 export function getRenderedCuePullDistance(game) {
   // 无论是谁的回合，只要有拉杆动作就显示拉杆视觉效果
   const isMyTurn = (game.currentPlayer === GameClient.playerIndex);
@@ -80,10 +111,22 @@ export function getRenderedCuePullDistance(game) {
   }
 }
 
+/**
+ * 计算球杆拉伸长度占最大允许拉伸长度的百分比。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @returns {number} 力度百分比比例值 (0.0 - 1.0)。
+ */
 export function getRenderedCuePowerRatio(game) {
   return getRenderedCuePullDistance(game) / MAX_PULL_DISTANCE
 }
 
+/**
+ * Canvas 2D 绘图管线的核心帧绘制主入口。
+ * 依次擦除画布、应用自适应视口缩放与旋转、绘制台尼桌面、球袋、阴影、球体、粒子动效与击球 UI。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
+ */
 export function drawGame(game) {
   const { canvas, ctx } = game
   const isPortrait = shouldRotateGameplayStage(document, window)
@@ -374,6 +417,12 @@ export function drawGame(game) {
 
   ctx.restore()
 }
+/**
+ * 在桌面球体处于静止状态时，绘制瞄准线、预测轨迹点、球杆贴图及力度反馈指示条。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @param {CanvasRenderingContext2D} ctx - Canvas 绘图上下文。
+ */
 function drawAimAndCue(game, ctx) {
   const isMyTurn = shouldRenderAimGuides(game)
   const cueRenderPos = game.cueBall.renderPos || game.cueBall.pos
@@ -431,6 +480,13 @@ function drawAimAndCue(game, ctx) {
   }
 }
 
+/**
+ * 在 Canvas 侧边绘制彩色渐变（绿黄红）的击球力度指示器。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @param {CanvasRenderingContext2D} ctx - Canvas 绘图上下文。
+ * @param {number} powerRatio - 力度百分比比例值 (0.0 - 1.0)。
+ */
 function drawPowerBar(game, ctx, powerRatio) {
     const barWidth = 12
     const barHeight = 120
@@ -466,6 +522,14 @@ function drawPowerBar(game, ctx, powerRatio) {
     ctx.restore()
 }
 
+/**
+ * 绘制目标球被碰击后的预测滑行轨迹，以及母球发生偏转后的滑行轨迹虚线。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @param {CanvasRenderingContext2D} ctx - Canvas 绘图上下文。
+ * @param {Object} guide - 瞄准引导数据包。
+ * @param {Vec2} direction - 击球瞄准的方向向量。
+ */
 function drawBallGuide(game, ctx, guide, direction) {
   const targetBall = guide.ball
   const targetPhysicsPos = targetBall.physicsPos || targetBall.pos
@@ -518,6 +582,14 @@ function drawBallGuide(game, ctx, guide, direction) {
   ctx.fill()
 }
 
+/**
+ * 根据当前的后撤拉力和出杆角度绘制精细渐变的台球杆。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @param {CanvasRenderingContext2D} ctx - Canvas 绘图上下文。
+ * @param {number} angle - 瞄准旋转角度（弧度）。
+ * @param {number} powerRatio - 拉杆力度百分比比例值 (0.0 - 1.0)。
+ */
 function drawCueStick(game, ctx, angle, powerRatio) {
   ctx.save()
   ctx.translate(game.cueBall.renderPos.x, game.cueBall.renderPos.y)

@@ -34,6 +34,11 @@ const POSITION_CORRECTION = 0.68
 const POSITION_SLOP = 0.02
 const COLLISION_EPSILON = 1e-6
 
+/**
+ * 检查球桌上是否仍有非静止的球体。
+ * @param {Ball[]} balls - 待检查的球体数组。
+ * @returns {boolean} 若存在任意一颗滚动中的球则返回 true，否则返回 false。
+ */
 function hasMovingBall(balls) {
   return balls.some(ball => {
     if (ball.pocketed) return false
@@ -42,6 +47,13 @@ function hasMovingBall(balls) {
   })
 }
 
+/**
+ * 记录两球碰撞事件并触发音效与粒子特效。
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @param {Ball} first - 参与碰撞的第一颗球。
+ * @param {Ball} second - 参与碰撞的第二颗球.
+ * @param {number} separation - 两球碰撞时的相对分离速度。
+ */
 function recordBallCollision(game, first, second, separation) {
   if (game.shotActive && !game.shotState.firstContact) {
     if (first === game.cueBall && second !== game.cueBall) game.shotState.firstContact = second
@@ -57,6 +69,14 @@ function recordBallCollision(game, first, second, separation) {
   }
 }
 
+/**
+ * 在给定的微小时间步长内，推算母球最先撞上的目标球。
+ * 用于高精度的碰撞检测与回溯，以精准锁定首碰目标。
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @param {Ball[]} activeBalls - 当前桌面上的活动球数组。
+ * @param {number} dtScale - 时间缩放步长。
+ * @returns {Object|null} 包含碰撞时刻 time 和碰撞目标 target 的对象，若无碰撞则返回 null。
+ */
 function findEarliestCueBallCollision(game, activeBalls, dtScale) {
   if (!game.shotActive || game.shotState.firstContact || !game.cueBall || game.cueBall.pocketed) return null
 
@@ -94,6 +114,12 @@ function findEarliestCueBallCollision(game, activeBalls, dtScale) {
   return earliest
 }
 
+/**
+ * 精确解决两球重叠并计算碰撞后的速度反弹。
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @param {Ball} first - 第一颗球。
+ * @param {Ball} second - 第二颗球。
+ */
 function resolveExactBallCollision(game, first, second) {
   const firstPos = first.physicsPos || first.pos
   const secondPos = second.physicsPos || second.pos
@@ -133,10 +159,10 @@ function resolveExactBallCollision(game, first, second) {
 
 /**
  * 更新单帧的游戏物理状态。
- * 编排球体位置更新、碰撞检测以及状态检查。
+ * 使用固定步长（Fixed Timestep）编排球体位置更新、碰撞检测与进球状态检查。
  * 
  * @param {BilliardsGame} game - 游戏实例。
- * @param {number} [frameMs=BASE_FRAME_MS] - 当前渲染帧耗时（毫秒）。
+ * @param {number} [frameMs=16.67] - 当前渲染帧耗时（毫秒）。
  */
 export function updateGamePhysics(game, frameMs = BASE_FRAME_MS) {
   const active = game.balls.filter(ball => !ball.pocketed)
@@ -260,12 +286,12 @@ export function updateGamePhysics(game, frameMs = BASE_FRAME_MS) {
 }
 
 /**
- * 处理球入袋时的逻辑。
- * 更新得分、击球状态，并触发视觉/音频反馈。
+ * 处理球体落入球袋（进球）时的核心逻辑。
+ * 包括归零速度、触发音效、播放动画、评估本轮得分和判定犯规等。
  * 
  * @param {BilliardsGame} game - 游戏实例。
- * @param {Ball} ball - 进入球袋的球。
- * @param {Vec2} pocketPos - 球袋的位置。
+ * @param {Ball} ball - 落袋的球体实体。
+ * @param {Vec2} pocketPos - 目标球袋中心点位置坐标。
  */
 export function onBallPocketed(game, ball, pocketPos) {
   if (ball.pocketed) return
@@ -301,9 +327,10 @@ export function onBallPocketed(game, ball, pocketPos) {
 }
 
 /**
- * 检测并解决球与球桌库边之间的碰撞。
+ * 检测并处理所有球体与桌台库边（边界）的碰撞和反弹。
+ * 包含了库边切向摩擦阻尼的计算。
  * @param {BilliardsGame} game - 游戏实例。
- * @param {Ball[]} activeBalls - 尚未入袋的球列表。
+ * @param {Ball[]} activeBalls - 活动球体数组。
  */
 function handleRailCollisions(game, activeBalls) {
   const RAIL_FRICTION = 0.96; // 库边切向摩擦力：使沿库边滑行的球自然减速
@@ -390,9 +417,10 @@ function handleRailCollisions(game, activeBalls) {
 }
 
 /**
- * 检测并解决台球之间的完全弹性碰撞。
+ * 采用多次迭代算法检测并解决桌面所有活动球体之间的碰撞和重叠。
+ * 能够有效防止球体高密度接触时的抖动穿透现象。
  * @param {BilliardsGame} game - 游戏实例。
- * @param {Ball[]} activeBalls - 尚未入袋的球列表。
+ * @param {Ball[]} activeBalls - 活动球体数组。
  */
 function handleBallCollisions(game, activeBalls) {
   let maxOverlap = 0
@@ -467,9 +495,9 @@ function handleBallCollisions(game, activeBalls) {
 }
 
 /**
- * 在合法进球时，在球袋中心生成视觉火花效果。
+ * 在指定位置（通常是球袋中心）生成进球得分的爆炸放射状火花粒子特效。
  * @param {BilliardsGame} game - 游戏实例。
- * @param {Vec2} position - 球袋中心坐标。
+ * @param {Vec2} position - 特效生成的中心点位置坐标。
  */
 function spawnPocketScoreEffect(game, position) {
   game.scorePocketEffects.push({

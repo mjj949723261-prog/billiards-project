@@ -281,6 +281,11 @@ export class Ball {
     this.renderRot.set(this.physicsRot);
   }
 
+  /**
+   * 启动球体落入球袋的下坠过渡动画。
+   * @param {Vec2} targetPos - 目标球袋中心位置坐标。
+   * @param {number} [duration=0.16] - 动画持续时间（秒）。
+   */
   startPocketAnimation(targetPos, duration = 0.16) {
     const startPos = (this.renderPos || this.physicsPos).clone()
     this.pocketAnimation = {
@@ -295,6 +300,10 @@ export class Ball {
     }
   }
 
+  /**
+   * 步进和更新入袋动画的时间进度与插值渲染状态。
+   * @param {number} dt - 帧间隔时间（秒）。
+   */
   advancePocketAnimation(dt) {
     if (!this.pocketAnimation?.active) return
     const animation = this.pocketAnimation
@@ -319,10 +328,17 @@ export class Ball {
     }
   }
 
+  /**
+   * 检查入袋动画当前是否处于播放中状态。
+   * @returns {boolean} 若动画正在播放且可见则返回 true，否则返回 false。
+   */
   isPocketAnimationVisible() {
     return this.pocketAnimation?.active === true
   }
 
+  /**
+   * 清理并重置球的入袋动画状态，还原渲染层缩放比例和透明度。
+   */
   clearPocketAnimation() {
     this.pocketAnimation = null
     this.renderPocketScale = 1

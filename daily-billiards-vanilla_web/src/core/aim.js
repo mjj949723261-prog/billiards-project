@@ -16,12 +16,12 @@ import { Vec2 } from '../math.js'
 
 /**
  * 计算母球在给定方向上的瞄准引导数据。
- * 通过射线投射（Ray-casting）找到与另一个球或库边的第一个碰撞点。
+ * 通过射线投射（Ray-casting）找到与目标球或库边的第一个碰撞点，用于生成瞄准辅助线。
  * 
  * @param {Ball} cueBall - 母球实体。
- * @param {Ball[]} balls - 球桌上所有球的数组。
+ * @param {Ball[]} balls - 桌面上的所有球体。
  * @param {Vec2} direction - 瞄准的归一化方向向量。
- * @returns {Object} 瞄准引导结果，包含命中类型、距离、命中点以及碰撞法线。
+ * @returns {Object} 瞄准引导结果，包含命中类型、距离、命中点及碰撞法线。
  */
 export function getAimGuide(cueBall, balls, direction) {
   const rayDir = direction.clone().normalize()
@@ -78,6 +78,8 @@ export function getAimGuide(cueBall, balls, direction) {
 
 /**
  * 计算从起点出发到给定方向上最近库边的距离。
+ * 主要用于限制瞄准辅助线延伸范围，保证不超过球桌物理边界。
+ * 
  * @param {Vec2} start - 起始位置。
  * @param {Vec2} direction - 归一化的方向向量。
  * @returns {number} 到库边的距离。
@@ -101,7 +103,9 @@ export function getWallAimDistance(start, direction) {
 }
 
 /**
- * 预测球沿路径行进的直线距离，直到撞库或达到上限。
+ * 预测球体沿给定方向路径行进的直线距离（到撞库或达到上限）。
+ * 主要用于限制目标球偏转虚线的长度上限，防止画面混乱。
+ * 
  * @param {Vec2} start - 起始位置。
  * @param {Vec2} direction - 行进方向。
  * @param {number} [limit=220] - 最大预测距离。

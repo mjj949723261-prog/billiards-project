@@ -14,6 +14,16 @@ import { GameClient } from '../network/game-client.js?v=20260509_room_join_snaps
 import { hasDebugAlwaysDrag, isPortraitHeldLandscapeSemanticMobile } from '../layout/mode.js'
 import { buildSettledSnapshotPayload } from '../network/shot-state.js'
 
+/**
+ * 计算手指/鼠标在力度条区域内的拉拽进度百分比。
+ * 适配各种设备排布（如横竖屏旋转模式）。
+ * 
+ * @param {Object} point - 触发的触摸点或鼠标位置。
+ * @param {DOMRect} rect - 力度条容器的界限范围。
+ * @param {Object} options - 布局适配参数。
+ * @param {boolean} [options.portraitHeldLandscapeSemanticMobile=false] - 是否处于移动端横屏强制旋转模式。
+ * @returns {number} 力度系数比例值 (0.0 - 1.0)。
+ */
 export function computePowerStripRatio(point, rect, { portraitHeldLandscapeSemanticMobile = false } = {}) {
   const width = Math.max(rect?.width ?? 0, 1)
   const height = Math.max(rect?.height ?? 0, 1)
@@ -29,6 +39,15 @@ export function computePowerStripRatio(point, rect, { portraitHeldLandscapeSeman
   return Math.max(0, Math.min(1, (rect.bottom - clientY) / height))
 }
 
+/**
+ * 计算在瞄准微调盘上前后两帧的手指/鼠标位移增量。
+ * 
+ * @param {Object} previousPoint - 上一帧的输入坐标点。
+ * @param {Object} currentPoint - 当前帧的输入坐标点。
+ * @param {Object} options - 布局适配参数。
+ * @param {boolean} [options.portraitHeldLandscapeSemanticMobile=false] - 是否处于移动端横屏强制旋转模式。
+ * @returns {number} 用于旋转偏转计算的像素位移差。
+ */
 export function computeAimWheelDelta(previousPoint, currentPoint, { portraitHeldLandscapeSemanticMobile = false } = {}) {
   if (!previousPoint || !currentPoint) return 0
 
@@ -40,6 +59,13 @@ export function computeAimWheelDelta(previousPoint, currentPoint, { portraitHeld
   return (currentPoint.clientY ?? 0) - (previousPoint.clientY ?? 0)
 }
 
+/**
+ * 计算微调滚轮表面贴图的滚动偏移量，确保纹理滚动方向与手指拖拽移动一致。
+ * 
+ * @param {number} currentOffset - 当前偏移像素。
+ * @param {number} deltaY - 输入位移增量。
+ * @returns {number} 新的纹理偏移量值。
+ */
 export function computeAimWheelTextureOffset(currentOffset, deltaY) {
   // Keep the visible tick strip scrolling opposite to the finger movement,
   // so the wheel reads like a physical roller instead of a texture glued to the shell.
@@ -47,23 +73,29 @@ export function computeAimWheelTextureOffset(currentOffset, deltaY) {
 }
 
 /**
- * 将当前的母球摆放位置同步给远程对手。
- * @param {BilliardsGame} game - 游戏实例。
+ * 联机网络同步：实时同步白球在手（Ball in Hand）状态下的自由摆放位置给同房对手。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
  */
 function syncCuePlacement(game) {
   GameClient.sendSync(game.createLivePlacementSnapshot())
 }
 
+/**
+ * 清空和复位本地的拖拽与出杆状态。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
+ */
 function clearDragInteraction(game) {
   game.isDragging = false
   game.pullDistance = 0
 }
 
 /**
- * 将所有必要的输入监听器绑定到游戏画布和窗口。
- * 处理开始拖拽（瞄准）、移动（拖拽/悬停）以及结束拖拽（击球）的逻辑。
+ * 统一注册并绑定所有的用户输入监听器（包含鼠标、触摸指针及滚轮）。
+ * 实现了自由瞄准、拨轮微调、力度条拉杆击球及白球在手摆位等多模式操作，并屏蔽系统级长按行为。
  * 
- * @param {BilliardsGame} game - 要绑定输入的游戏实例。
+ * @param {BilliardsGame} game - 待绑定输入的游戏主实例。
  */
 export function bindGameInput(game) {
   const debugAlwaysDrag = hasDebugAlwaysDrag(window)

@@ -8,10 +8,11 @@ import { GameClient } from '../network/game-client.js?v=20260509_room_join_snaps
 import { MAX_PULL_DISTANCE } from '../constants.js?v=20260512_table_surface_restore'
 
 /**
- * 获取玩家的显示名称（包含“我”的标注）
- * @param {BilliardsGame} game 游戏实例
- * @param {number} playerNumber 玩家编号 (1 或 2)
- * @returns {string} 格式化后的玩家昵称
+ * 获取格式化后的玩家显示昵称（自己带“我”字后缀）。
+ * 
+ * @param {BilliardsGame} game - 游戏实例。
+ * @param {number} playerNumber - 玩家号 (1 或 2)。
+ * @returns {string} 格式化后的昵称文本。
  */
 function getPlayerDisplayName(game, playerNumber) {
   const playerId = playerNumber === 1 ? game.playerIdByNumber?.[1] : game.playerIdByNumber?.[2]
@@ -23,10 +24,11 @@ function getPlayerDisplayName(game, playerNumber) {
 }
 
 /**
- * 获取头像徽标文字
- * @param {BilliardsGame} game 游戏实例
- * @param {number} playerNumber 玩家编号
- * @returns {string} 徽标文本
+ * 提取玩家昵称首字符作为圆形头像徽标。
+ * 
+ * @param {BilliardsGame} game - 游戏实例。
+ * @param {number} playerNumber - 玩家号 (1 或 2)。
+ * @returns {string} 徽标文本字符。
  */
 function getPlayerAvatarText(game, playerNumber) {
   const displayName = getPlayerDisplayName(game, playerNumber).replace(/（我）$/, '')
@@ -34,9 +36,10 @@ function getPlayerAvatarText(game, playerNumber) {
 }
 
 /**
- * 全量更新游戏 UI 状态
- * 包含计分板布局适配、分数同步、力度条填充、阴影反馈以及球列表渲染。
- * @param {BilliardsGame} game 游戏主实例
+ * 刷新 HUD UI 状态的总管理入口。
+ * 包括高亮出杆玩家头像、倒计时步进显示、重画未打进球列表以及更新本地拉杆力度条。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
  */
 export function updateGameUi(game) {
   const shouldUseSideBySideHud = true
@@ -106,8 +109,10 @@ export function updateGameUi(game) {
 }
 
 /**
- * 更新倒计时显示逻辑
- * @param {BilliardsGame} game 游戏实例
+ * 更新和控制剩余出杆时间的倒计时 UI。
+ * 包含在少于 10 秒时增加紧急红色效果的控制。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
  */
 export function updateTimerUi(game) {
   const p1SideTimer = document.getElementById('p1-side-timer')
@@ -146,10 +151,12 @@ export function updateTimerUi(game) {
 }
 
 /**
- * 渲染玩家剩余目标球摘要
- * @param {BilliardsGame} game 游戏实例
- * @param {number} num 玩家编号
- * @param {string|null} group 球组类型
+ * 渲染指定玩家在 HUD 下方尚未被打进的剩余目标球列表。
+ * 开球前展示问号占位球，清空本组球后亮起 8 号球。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @param {number} num - 玩家号 (1 或 2)。
+ * @param {string|null} group - 击打球组类别（如 solid, stripe 或 null）。
  */
 export function renderBallList(game, num, group) {
   const container = document.getElementById(`p${num}-balls`)
@@ -183,9 +190,10 @@ export function renderBallList(game, num, group) {
 }
 
 /**
- * 创建一个小球 DOM 节点
- * @param {Ball} ball 球实体对象
- * @returns {HTMLElement} 包含球样式的 div 元素
+ * 创建带球号和配色样式的迷你球 DOM 节点，用于记分板展示。
+ * 
+ * @param {Ball} ball - 球体数据对象。
+ * @returns {HTMLElement} 带有 mini-ball 样式的 div 节点。
  */
 export function createMiniBall(ball) {
   const el = document.createElement('div')
@@ -204,8 +212,9 @@ export function createMiniBall(ball) {
 }
 
 /**
- * 创建占位小球 DOM 节点 (未确定球组时使用)
- * @returns {HTMLElement} 占位 div 元素
+ * 创建未确定球组花色时的灰色问号占位球 DOM 节点。
+ * 
+ * @returns {HTMLElement} 带有占位样式的 div 节点。
  */
 export function createPlaceholderMiniBall() {
   const el = document.createElement('div')

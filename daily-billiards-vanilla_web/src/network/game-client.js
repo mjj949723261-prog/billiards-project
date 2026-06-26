@@ -5,8 +5,10 @@
  */
 
 /**
- * 为没有 localStorage 的环境创建一个简单的内存存储回退方案。
- * @returns {Object} 类似 storage 的对象。
+ * 创建一个在内存中运行的 Key-Value 字典存储器。
+ * 当且仅当浏览器隐私模式下 `localStorage` 挂掉或在测试环境运行时作为兜底存储策略。
+ * 
+ * @returns {Object} 具备存储接口（getItem、setItem、removeItem）的存储回退对象。
  */
 function createMemoryStorage() {
     const memory = new Map();
@@ -29,8 +31,9 @@ const storage = typeof globalThis.localStorage !== 'undefined'
     : createMemoryStorage();
 
 /**
- * 解析后端服务器的基础 URL。
- * @returns {string} 服务器源 URL。
+ * 解析和决策多人联机游戏后端的 WebSocket 服务基础基准源地址。
+ * 
+ * @returns {string} 服务器网络访问根源（Origin URL）。
  */
 export function resolveServerOrigin() {
     if (typeof window === 'undefined' || !window.location) {
@@ -158,8 +161,9 @@ export const GameClient = {
     roomPhase: 'WAITING',
 
     /**
-     * 检查是否缺少全局依赖项 (SockJS, Stomp)。
-     * @returns {string[]} 缺少的依赖项名称列表。
+     * 检测当前页面运行环境是否缺失 SockJS 或 Stomp 联机底层核心依赖包。
+     * 
+     * @returns {string[]} 缺失的依赖模块名称数组，全部健全则返回空数组。
      */
     getMissingRealtimeDependencies() {
         const missing = [];
@@ -169,10 +173,12 @@ export const GameClient = {
     },
 
     /**
-     * 连接到服务器并加入房间。
-     * @param {string} nickname - 玩家昵称。
-     * @param {Function} [onConnected] - 连接成功后执行的回调。
-     * @param {string|null} [requestedRoomId=null] - 请求加入的特定房间 ID。
+     * 建立多人联机网络服务的主连接入口。
+     * 检测依赖完整度、为已登录账户注入 Bearer Token 鉴权头、连接服务端并自动订阅个人信道与房间主题。
+     * 
+     * @param {string} nickname - 玩家本次的昵称。
+     * @param {Function} [onConnected] - 联机管道成功连通后的回调函数。
+     * @param {string|null} [requestedRoomId=null] - 期望直接加入的特定房间 ID。
      */
     connect(nickname, onConnected, requestedRoomId = null) {
         if (this.connectionState === 'connecting' || this.connectionState === 'connected') {
@@ -286,7 +292,7 @@ export const GameClient = {
     },
 
     /**
-     * 尝试重新连接
+     * 在联机中途遭遇网络闪断时，执行基于指数退避时间惩罚的自动重新连接重试。
      */
     attemptReconnect() {
         if (this.reconnectTimer) {
@@ -312,7 +318,7 @@ export const GameClient = {
     },
 
     /**
-     * 处理意外断线
+     * 拦截和处置未被预期的网络管道闭合事件，根据当前游戏进行状态分流调度重连或退出流程。
      */
     handleUnexpectedDisconnect() {
         debugLog('roomFlow', '[Realtime] Unexpected disconnect detected');
@@ -331,7 +337,7 @@ export const GameClient = {
     },
 
     /**
-     * 断开与服务器的连接并清理订阅。
+     * 安全彻底地清理及关闭当前的 WebSocket 连接与所有 STOMP 订阅管道。
      */
     cleanupConnection() {
         // 清理重连定时器
@@ -358,7 +364,7 @@ export const GameClient = {
     },
 
     /**
-     * 取消当前的匹配或会话并重置客户端状态。
+     * 主动退出对局或撤销自动匹配，完全复位本地所有的网络联机状态。
      */
     cancelMatchmaking() {
         this.connectionState = 'idle';
@@ -371,8 +377,9 @@ export const GameClient = {
     },
 
     /**
-     * 订阅特定房间的 Topic 以接收游戏事件。
-     * @param {string} roomId - 房间 ID。
+     * 订阅指定的联机房间主题，使本地可以接收该房间内其他玩家和系统的动作广播。
+     * 
+     * @param {string} roomId - 目标房间 ID。
      */
     subscribeToRoom(roomId) {
         if (this.roomSubscription && this.subscribedRoomId === roomId) {
@@ -388,8 +395,10 @@ export const GameClient = {
     },
 
     /**
-     * 将接收到的 WebSocket 消息路由到全局处理程序。
-     * @param {Object} msg - 解析后的 JSON 消息对象。
+     * 网络核心通信的路由消息分发总控制器。
+     * 解析 STOMP 传输的所有事件负载（包括加入、击球、微调瞄准、同步、超时、聊天及状态对账等），并派发到各子系统。
+     * 
+     * @param {Object} msg - 接收到的完整消息数据包。
      */
     onMessageReceived(msg) {
         if (msg.type === 'AIM') {
@@ -568,8 +577,9 @@ export const GameClient = {
     },
 
     /**
-     * 向服务器发送击球事件。
-     * @param {Object} shootData - 击球参数（瞄准角度、力度比例）。
+     * 将本地玩家的出杆击球事件数据包发送至后端广播。
+     * 
+     * @param {Object} shootData - 包含出杆参数（如力度比例和出杆角度）的击球数据。
      */
     sendShoot(shootData) {
         if (!this.stompClient || !this.roomId) return;
@@ -602,8 +612,9 @@ export const GameClient = {
     },
 
     /**
-     * 向服务器发送瞄准同步事件。
-     * @param {Object} aimData - 当前瞄准参数（瞄准角度、拉杆距离）。
+     * 广播玩家在瞄准过程中实时的角度拖动和拉杆长度，以驱动对手画面中的球杆同步后退与瞄准虚线旋转。
+     * 
+     * @param {Object} aimData - 包含当前角度与拉伸长度的瞄准数据。
      */
     sendAim(aimData) {
         if (!this.stompClient || !this.roomId) return;
@@ -616,8 +627,9 @@ export const GameClient = {
     },
 
     /**
-     * 发送完整的游戏状态快照以进行同步。
-     * @param {Object} gameStateData - 台球位置及其他状态的快照。
+     * 广播发送当前的棋盘球体状态及坐标快照，使同房间对手的状态与本地对齐（如白球在手自由移位时）。
+     * 
+     * @param {Object} gameStateData - 封装好的对局状态及球体位置数据集。
      */
     sendSync(gameStateData) {
         if (!this.stompClient || !this.roomId) return;
@@ -630,7 +642,7 @@ export const GameClient = {
     },
 
     /**
-     * 发送在同一房间内开始新对局的请求（再来一局）。
+     * 向服务器发送准备开启新一轮比赛（再来一局）的就绪状态。
      */
     sendRematch() {
         if (!this.stompClient || !this.roomId) return;
@@ -643,8 +655,9 @@ export const GameClient = {
     },
 
     /**
-     * 向房间发送文本聊天消息。
-     * @param {string} text - 聊天消息内容。
+     * 发送一条文字消息，在房间内的玩家聊天窗口中进行广播展示。
+     * 
+     * @param {string} text - 文字聊天内容。
      */
     sendChat(text) {
         if (!this.stompClient || !this.roomId) return;

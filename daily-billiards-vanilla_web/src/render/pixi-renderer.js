@@ -90,6 +90,12 @@ let ballGeometry = null;
 
 
 export class PixiRenderer {
+    /**
+     * 初始化 PixiJS 渲染引擎及核心分层容器。
+     * 包含静态图层、阴影图层、球体图层、特效图层以及 UI 图层的组装。
+     * 
+     * @param {BilliardsGame} game - 游戏主程序实例。
+     */
     constructor(game) {
         this.game = game;
         this.app = new PIXI.Application({
@@ -142,6 +148,11 @@ export class PixiRenderer {
         this.drawStaticTable();
     }
 
+    /**
+     * 预生成并加载游戏所需的所有精灵图及程序化生成的渐变贴图（如台尼、球袋、投影等）。
+     * 
+     * @returns {Object} 包含预载好贴图的键值对集合。
+     */
     generateTextures() {
         const textures = {};
         for (let i = 0; i <= 15; i++) {
@@ -201,6 +212,15 @@ export class PixiRenderer {
         return textures;
     }
 
+    /**
+     * 在视口尺寸发生变化或屏幕旋转时重新分配 Pixi 画布尺寸和缩放矩阵。
+     * 
+     * @param {number} availableWidth - 可用视口宽度。
+     * @param {number} availableHeight - 可用视口高度。
+     * @param {number} dpr - 物理设备像素比。
+     * @param {number} fittedScale - 自适应比例系数。
+     * @param {boolean} isPortrait - 是否为竖屏排列状态。
+     */
     resize(availableWidth, availableHeight, dpr, fittedScale, isPortrait) {
         this.app.renderer.resize(availableWidth, availableHeight);
 
@@ -220,6 +240,9 @@ export class PixiRenderer {
         }
     }
 
+    /**
+     * 清除并注销旧的 UI 交互遮罩图层对象，规避多局重复绘制污染。
+     */
     resetUiOverlayLayers() {
         if (this.dynamicGraphics) {
             this.dynamicGraphics.destroy();
@@ -236,6 +259,9 @@ export class PixiRenderer {
         }
     }
 
+    /**
+     * 创建并追加新的一组交互式 UI 图形和球杆渲染节点。
+     */
     createUiOverlayLayers() {
         this.dynamicGraphics = new PIXI.Graphics();
         this.uiLayer.addChild(this.dynamicGraphics);
@@ -245,6 +271,9 @@ export class PixiRenderer {
         this.drawCueStickGraphics();
     }
 
+    /**
+     * 在 Debug 模式下为台球袋口的真实几何判定范围绘制边界红圈。
+     */
     drawPocketDebugRings() {
         const pocketVisuals = getPocketVisualCenters();
 
@@ -259,6 +288,10 @@ export class PixiRenderer {
         this.staticLayer.addChild(pocketRing);
     }
 
+    /**
+     * 渲染静态球桌背景（外边框、钻石点、反弹库边及洞口装饰）。
+     * 会在纹理加载成功后自动将 Canvas 过程图平滑过渡为美术图。
+     */
     drawStaticTable() {
         this.staticLayer.removeChildren();
         this.resetUiOverlayLayers();
@@ -436,6 +469,12 @@ export class PixiRenderer {
 
 
 
+    /**
+     * 执行球体精灵和阴影的同步更新。
+     * 利用自定义三维旋转 Shader 驱动号码和花色贴图的滚动表现，并负责球入袋后节点的垃圾回收。
+     * 
+     * @param {BilliardsGame} game - 游戏主实例。
+     */
     updateBalls(game) {
         const activeBalls = new Set();
         
@@ -513,6 +552,12 @@ export class PixiRenderer {
         }
     }
 
+    /**
+     * PixiJS 渲染管线的帧级别渲染调度器。
+     * 更新球体状态、渲染击球闪烁、进手球白圈，并在球静止时激活辅助瞄准及球杆表现。
+     * 
+     * @param {BilliardsGame} game - 游戏主实例。
+     */
     render(game) {
         this.updateBalls(game);
         this.updateEffects(game);
@@ -554,6 +599,11 @@ export class PixiRenderer {
         this.app.renderer.render(this.app.stage);
     }
 
+    /**
+     * 步进并重绘全屏的粒子特效与碰撞波纹。
+     * 
+     * @param {BilliardsGame} game - 游戏主实例。
+     */
     updateEffects(game) {
         this.effectLayer.removeChildren();
         const g = new PIXI.Graphics();
@@ -605,6 +655,11 @@ export class PixiRenderer {
         });
     }
 
+    /**
+     * 计算并画出白球的瞄准线、虚线路径、重叠指示点以及球杆。
+     * 
+     * @param {BilliardsGame} game - 游戏主实例。
+     */
     drawAimAndCue(game) {
         const isMyTurn = (game.currentPlayer === game.playerIndex);
         const cueRenderPos = game.cueBall.renderPos || game.cueBall.pos;
@@ -649,6 +704,14 @@ export class PixiRenderer {
         }
     }
 
+    /**
+     * 利用图形指令绘制目标球碰击预测路线及母球折射路线的虚线引导。
+     * 
+     * @param {BilliardsGame} game - 游戏主实例。
+     * @param {PIXI.Graphics} g - 绘图图形上下文。
+     * @param {Object} guide - 瞄准定位数据。
+     * @param {Vec2} direction - 击球瞄准归一化方向。
+     */
     drawBallGuide(game, g, guide, direction) {
         const targetBall = guide.ball;
         const targetPhysicsPos = targetBall.physicsPos || targetBall.pos;
@@ -684,6 +747,13 @@ export class PixiRenderer {
         g.endFill();
     }
 
+    /**
+     * 基于后撤力度和角度绘制精细贴花的 Pixi 球杆图形。
+     * 
+     * @param {BilliardsGame} game - 游戏主实例。
+     * @param {number} angle - 旋转弧度。
+     * @param {number} powerRatio - 力度系数比例值 (0.0 - 1.0)。
+     */
     drawCueStick(game, angle, powerRatio) {
         const cue = this.cueStick;
         cue.clear();
@@ -739,6 +809,12 @@ export class PixiRenderer {
         cue.endFill();
     }
 
+    /**
+     * 渲染代表拖拽强度的力度柱。
+     * 
+     * @param {BilliardsGame} game - 游戏主实例。
+     * @param {number} powerRatio - 力度系数比例值 (0.0 - 1.0)。
+     */
     drawPowerBar(game, powerRatio) {
         const g = this.dynamicGraphics;
         const barWidth = 12;
@@ -780,6 +856,19 @@ export class PixiRenderer {
         this.powerLabel.visible = true;
     }
 
+    /**
+     * 在 Graphics 对象上绘制一条自定义间距的虚线段。
+     * 
+     * @param {PIXI.Graphics} g - 绘图目标。
+     * @param {number} x1 - 起点 X。
+     * @param {number} y1 - 起点 Y。
+     * @param {number} x2 - 终点 X。
+     * @param {number} y2 - 终点 Y。
+     * @param {number} color - 颜色 hex 值。
+     * @param {number} alpha - 透明度 (0.0 - 1.0)。
+     * @param {number} width - 线宽。
+     * @param {number[]} dash - 由虚线实体和间距组成的配置数组，如 [8, 6]。
+     */
     drawDashedLine(g, x1, y1, x2, y2, color, alpha, width, dash) {
         g.lineStyle(width, color, alpha);
         const dx = x2 - x1;
@@ -805,6 +894,18 @@ export class PixiRenderer {
         }
     }
 
+    /**
+     * 在 Graphics 对象上绘制一个虚线圆形。
+     * 
+     * @param {PIXI.Graphics} g - 绘图目标。
+     * @param {number} x - 中心点 X。
+     * @param {number} y - 中心点 Y。
+     * @param {number} radius - 半径。
+     * @param {number} color - 颜色 hex 值。
+     * @param {number} alpha - 透明度 (0.0 - 1.0)。
+     * @param {number} width - 线宽。
+     * @param {number[]} dash - 虚线间距配置数组，如 [10, 6]。
+     */
     drawDashedLineCircle(g, x, y, radius, color, alpha, width, dash) {
         const circumference = 2 * Math.PI * radius;
         const steps = 64;
