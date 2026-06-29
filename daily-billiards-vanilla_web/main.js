@@ -36,11 +36,21 @@ const UI_DEBUG_FLAGS = (() => {
     }
 })()
 
+/**
+ * 大厅及同步调试日志输出。
+ * @param {string} channel - 日志信道类型（'roomFlow' 或 'syncFlow'）。
+ * @param {...any} args - 打印的日志数据参数。
+ */
 function uiDebugLog(channel, ...args) {
     if (!UI_DEBUG_FLAGS[channel]) return
     console.log(...args)
 }
 
+/**
+ * 记录白球（母球）重置生成的日志信息。
+ * @param {string} stage - 阶段描述。
+ * @param {Object} [payload={}] - 附加的数据包载荷。
+ */
 function logCueRespawnFlow(stage, payload = {}) {
     console.log(`[CueRespawnFlow] ${stage}`, payload)
 }
@@ -48,6 +58,9 @@ function logCueRespawnFlow(stage, payload = {}) {
 let matchmakingStartedAt = 0;
 let matchmakingElapsedTimer = null;
 
+/**
+ * 启动匹配等待计时器。
+ */
 function startMatchmakingTimer() {
     stopMatchmakingTimer();
     matchmakingStartedAt = Date.now();
@@ -57,6 +70,9 @@ function startMatchmakingTimer() {
     }, 1000);
 }
 
+/**
+ * 停止并注销当前的匹配等待计时器。
+ */
 function stopMatchmakingTimer() {
     if (matchmakingElapsedTimer) {
         window.clearInterval(matchmakingElapsedTimer);
@@ -74,6 +90,9 @@ function syncLayoutMode() {
     applyLayoutMode(document, window);
 }
 
+/**
+ * 依据当前与服务端的 WebSocket 连接状态更新导航条上的连接标志（在线、不稳定、离线等）。
+ */
 function updateGameplayRoomChrome() {
     const networkIndicator = document.getElementById('network-indicator');
     if (networkIndicator) {
@@ -100,6 +119,9 @@ function updateGameplayRoomChrome() {
     }
 }
 
+/**
+ * 退出当前对局或匹配，断开 WebSocket 信道并退回到大厅界面。
+ */
 function leaveRoomToLobby() {
     if (window.confirm && !window.confirm('确认返回大厅吗？当前房间将被退出。')) {
         return;
@@ -112,6 +134,10 @@ function leaveRoomToLobby() {
     updateGameplayRoomChrome();
 }
 
+/**
+ * 启动匹配机制或尝试直接进入指定 ID 的房间。
+ * @param {string} [requestedRoomId=''] - 期望直接加入的房号。
+ */
 function startMatchmaking(requestedRoomId = '') {
     const rid = requestedRoomId.trim();
     const authUser = AuthService.getUser();

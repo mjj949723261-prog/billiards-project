@@ -26,6 +26,11 @@ export function resolveRequestedLayoutMode(win = globalThis.window) {
   return VALID_LAYOUT_MODES.has(paramMode) ? paramMode : null
 }
 
+/**
+ * 判断 URL 参数中是否强制开启了“总是允许拖拽球杆瞄准”的调试项。
+ * @param {Window} [win=globalThis.window] - 要检查的窗口对象。
+ * @returns {boolean} 若开启了总是拖拽调试项则返回 true，否则返回 false。
+ */
 export function hasDebugAlwaysDrag(win = globalThis.window) {
   const search = win?.location?.search
   if (!search) return false
@@ -34,6 +39,11 @@ export function hasDebugAlwaysDrag(win = globalThis.window) {
   return params.get('debugAlwaysDrag') === '1'
 }
 
+/**
+ * 判断 URL 参数中是否强制展示调试 HUD 悬浮层面板。
+ * @param {Window} [win=globalThis.window] - 要检查的窗口对象。
+ * @returns {boolean} 若开启了调试 HUD 则返回 true，否则返回 false。
+ */
 export function hasDebugOverlay(win = globalThis.window) {
   const search = win?.location?.search
   if (!search) return false
@@ -42,6 +52,11 @@ export function hasDebugOverlay(win = globalThis.window) {
   return params.get('dev') === '1'
 }
 
+/**
+ * 判断当前是否属于移动端横屏语义模式（游戏逻辑仍保持横版，但布局微调）。
+ * @param {Document} [doc=globalThis.document] - 要检查的文档对象。
+ * @returns {boolean} 若是移动端横版语义设备则返回 true。
+ */
 export function isLandscapeSemanticMobile(doc = globalThis.document) {
   const body = doc?.body
   // "Landscape semantic" means gameplay keeps a horizontal mental model even
@@ -51,13 +66,18 @@ export function isLandscapeSemanticMobile(doc = globalThis.document) {
     && body?.classList.contains('pointer-coarse'))
 }
 
+/**
+ * 判断当前是否把横屏语义移动设备处于竖直手持状态（用于指针输入的旋转变换）。
+ * @param {Document} [doc=globalThis.document] - 要检查的文档对象.
+ * @returns {boolean} 若手持处于竖向则返回 true。
+ */
 export function isPortraitHeldLandscapeSemanticMobile(doc = globalThis.document) {
   const body = doc?.body
   return isLandscapeSemanticMobile(doc) && !!body?.classList.contains('viewport-portrait')
 }
 
 /**
- * 确定当前布局是否应为竖屏（Portrait）。
+ * 确定当前布局是否应为物理竖屏（Portrait）。
  * @param {Window} [win=globalThis.window] - 要检查的窗口对象。
  * @returns {boolean} 如果布局为竖屏，则返回 true。
  */
@@ -75,16 +95,28 @@ export function isPortraitLayout(win = globalThis.window) {
   return height >= width
 }
 
+/**
+ * 判定当前游戏渲染舞台是否应作 90 度偏转（竖持手机模式）。
+ * @param {Document} [doc=globalThis.document] - 文档对象。
+ * @param {Window} [win=globalThis.window] - 窗口对象。
+ * @returns {boolean} 是否应进行舞台偏转。
+ */
 export function shouldRotateGameplayStage(doc = globalThis.document, win = globalThis.window) {
   return isLandscapeSemanticMobile(doc) ? false : isPortraitLayout(win)
 }
 
+/**
+ * 判定当前游戏鼠标及触摸指针输入坐标是否应映射到偏转后的视口坐标。
+ * @param {Document} [doc=globalThis.document] - 文档对象。
+ * @param {Window} [win=globalThis.window] - 窗口对象。
+ * @returns {boolean} 是否应映射偏转。
+ */
 export function shouldRemapGameplayInput(doc = globalThis.document, win = globalThis.window) {
   return isLandscapeSemanticMobile(doc) ? false : isPortraitLayout(win)
 }
 
 /**
- * 通过 CSS 类将计算出的布局模式应用到文档主体（body）。
+ * 通过 CSS 类将计算出的布局模式应用到文档主体（body），并更新 CSS 变量。
  * @param {Document} [doc=globalThis.document] - 要修改的文档对象。
  * @param {Window} [win=globalThis.window] - 要检查的窗口对象。
  * @returns {Object} 包含应用状态（portrait, explicitMode, coarsePointer）的对象。

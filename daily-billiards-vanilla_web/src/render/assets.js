@@ -1,4 +1,14 @@
-// 运行时直接消费内联资源，避免本地静态服、分享链接和缓存版本号切换时再处理额外资源路径。
+/**
+ * @file assets.js
+ * @description 存放游戏内联图形的 Base64 编码数据。
+ * 包括 1 - 15 号目标球的 SVG 贴图以及投影阴影素材，以避免额外的静态资源 HTTP 请求延迟。
+ */
+
+/**
+ * 运行时直接消费的内联 SVG 图片 Base64 数据字典。
+ * 键名格式为 "label_球号" 以及 "shadow"（阴影效果）。
+ * @type {Object<string, string>}
+ */
 export const AssetsBase64 = {
   label_0: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgdmlld0JveD0iMCAwIDEwMCAxMDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PC9zdmc+',
   label_1: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgdmlld0JveD0iMCAwIDEwMCAxMDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxjaXJjbGUgY3g9IjUwIiBjeT0iNTAiIHI9IjQ4IiBmaWxsPSIjZmZmZmZmIiAvPgo8dGV4dCB4PSI1MCIgeT0iNjgiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjcwMCIgZm9udC1zaXplPSI0MiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZmlsbD0iIzAwMDAwMCI+MTwvdGV4dD4KPC9zdmc+',

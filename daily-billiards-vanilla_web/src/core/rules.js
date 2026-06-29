@@ -7,7 +7,10 @@
 import { TURN_TIME_LIMIT } from '../constants.js?v=20260512_table_surface_restore'
 
 /**
- * 在产生第一个合法进球后，为玩家分配球组（全色或花色）。
+ * 在产生第一个合法进球后，为玩家分配球组（全色或花色）并广播提示消息。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @param {string|null} group - 进球的类别属性（'solid' 实色 或 'stripe' 花色）。
  */
 export function applyGroups(game, group) {
   if (!group) return
@@ -17,7 +20,12 @@ export function applyGroups(game, group) {
 }
 
 /**
- * 将当前回合切换给另一名玩家。
+ * 将当前的回标出杆权切换给另一名玩家。
+ * 重置倒计时时间、重新初始化局部出杆状态。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
+ * @param {boolean} [withBallInHand=false] - 切换后是否让新出杆人获得“白球在手”（自由摆球）状态。
+ * @param {string} [ballInHandZone='table'] - 可放置白球的自由区域（'table' 全场 或 'kitchen' 开球区）。
  */
 export function switchTurn(game, withBallInHand = false, ballInHandZone = 'table') {
   game.currentPlayer = game.currentPlayer === 1 ? 2 : 1
@@ -41,7 +49,10 @@ export function switchTurn(game, withBallInHand = false, ballInHandZone = 'table
 }
 
 /**
- * 在所有球停止移动后，评估击球结果（中式八球规则）。
+ * 在桌面上所有球体完全静止运动后，评估本地这一杆的击球结果（基于标准中式八球规则）。
+ * 进行非法开球、黑八提前落袋、白球落袋等犯规检查，并分发局势状态（赢局、犯规换人或继续击球）。
+ * 
+ * @param {BilliardsGame} game - 游戏主实例。
  */
 export function evaluateShot(game) {
   if (!game.shotActive || game.isGameOver) return

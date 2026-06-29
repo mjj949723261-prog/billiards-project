@@ -107,10 +107,15 @@ export class BilliardsGame {
     this.toastTimer = null
     /** @type {boolean} 是否显示远程对手的瞄准辅助线。 */
     this.showRemoteCue = false
+    /** @type {number} 状态同步计数器。 */
     this.syncCounter = 0
+    /** @type {number} 白球自由摆放位置同步计数器。 */
     this.placementSyncCounter = 0
+    /** @type {number} 瞄准同步计数器。 */
     this.aimSyncCounter = 0
+    /** @type {number} 上一次发送同步的拉杆距离值（像素）。 */
     this.lastSyncedPullDistance = 0
+    /** @type {number} 上一次向服务端发送瞄准数据的时间戳（毫秒）。 */
     this.lastAimSyncTime = 0
     /** @type {boolean} 是否处于”白球在手”状态（自由放置母球）。 */
     this.ballInHand = false
@@ -154,15 +159,15 @@ export class BilliardsGame {
     this.awaitingShotResult = false
     /** @type {string|null} 最近一次已执行的击球 ID，用于避免重复重放。 */
     this.lastAppliedShotId = null
-    /** @type {number} 最近一次已知击球的启动时间。 */
+    /** @type {number} 最近一次已知击球的启动时间戳（毫秒）。 */
     this.lastKnownShotStartedAt = 0
-    /** @type {string|null} 最近一次已知击球的发起玩家 ID。 */
+    /** @type {string|null} 最近一次已知击球的发起玩家唯一 ID。 */
     this.lastKnownShotPlayerId = null
-    /** @type {string|null} 最近一次已知击球的协议标签。 */
+    /** @type {string|null} 最近一次已知击球的协议版本标签。 */
     this.lastKnownShotProtocol = null
-    /** @type {boolean} 重连恢复时是否仍在等待 settled 对账。 */
+    /** @type {boolean} 重连恢复时是否仍在等待 settled 状态的权威同步对账。 */
     this.awaitingSettledSync = false
-    /** @type {string|null} 最近一次已知 settled 结果签名。 */
+    /** @type {string|null} 最近一次已知桌面上球体静止（settled）结果的防伪签名。 */
     this.lastSettledSignature = null
 
     /** @type {Vec2[]} 球桌六个球袋的中心坐标位置。 */
@@ -457,6 +462,10 @@ export class BilliardsGame {
     this.applyShotStart(shotData, { remote: true })
   }
 
+  /**
+   * 执行并运行被服务端确认接受的击球输入数据（在控制台和联机对手端同步重放）。
+   * @param {Object} shotData - 包含出杆参数与唯一标识的击球数据。
+   */
   executeAcceptedShotInput(shotData) {
     logCueRespawnDebug('executeAcceptedShotInput', {
       shotId: shotData?.shotId || '',

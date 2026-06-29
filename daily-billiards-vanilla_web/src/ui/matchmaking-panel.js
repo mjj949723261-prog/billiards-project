@@ -1,5 +1,15 @@
+/**
+ * @file matchmaking-panel.js
+ * @description 动态生成并挂载匹配等待浮层（面板）的 HTML 结构。
+ */
+
+/** @type {string} 匹配等待面板 DOM 的唯一 ID。 */
 export const MATCHMAKING_PANEL_ID = 'matchmaking-panel'
 
+/**
+ * 拼装匹配面板的 HTML 字符串。
+ * @returns {string} 匹配面板的 HTML 片段。
+ */
 export function createMatchmakingPanelHtml() {
   return `
     <div id="matchmaking-panel" class="panel hidden" data-state="matching">
@@ -40,6 +50,10 @@ export function createMatchmakingPanelHtml() {
   `
 }
 
+/**
+ * 确保匹配浮层已被追加挂载到页面上。
+ * @param {HTMLElement} [parent=document.getElementById('ui-layer')] - 挂载的父节点元素。
+ */
 export function ensureMatchmakingPanel(parent = document.getElementById('ui-layer')) {
   if (!parent || document.getElementById(MATCHMAKING_PANEL_ID)) return
 

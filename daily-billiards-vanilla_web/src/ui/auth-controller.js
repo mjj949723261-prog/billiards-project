@@ -1,5 +1,20 @@
+/**
+ * @file auth-controller.js
+ * @description 处理用户登录和注册界面的 DOM 交互。
+ * 绑定注册、登录和游客模式的点击动作与输入框读取。
+ */
+
 import { AuthService } from '../network/auth-service.js'
 
+/**
+ * 绑定登录与注册界面的 DOM 点击动作及表单提交逻辑。
+ * 
+ * @param {Object} actions - 回调动作集合对象。
+ * @param {Function} actions.onLoggedIn - 成功登录账号后的回调函数。
+ * @param {Function} actions.onGuestMode - 点击以游客模式试玩后的回调函数。
+ * @param {Function} actions.showError - 显示表单校验或请求错误的回调函数。
+ * @param {Function} actions.clearError - 清理错误提示框的回调函数。
+ */
 export function bindAuthActions({ onLoggedIn, onGuestMode, showError, clearError }) {
   document.getElementById('tab-login').addEventListener('click', () => {
     // 切换 tab 时主动清理错误，避免注册失败信息残留到登录表单里造成误导。

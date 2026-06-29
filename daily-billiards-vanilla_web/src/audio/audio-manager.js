@@ -5,11 +5,12 @@
  */
 
 /**
- * 负责处理所有音频合成和播放的类。
+ * 负责台球对局中所有音频合成和播放管理的音频管理器类。
+ * 使用 Web Audio API 实现低延迟、高性能的过程式音效。
  */
 export class AudioManager {
   /**
-   * 初始化音频管理器，设置默认状态。
+   * 初始化音频管理器，设置默认状态及音效冷却计数器。
    */
   constructor() {
     /** @type {AudioContext|null} Web Audio API 上下文。 */

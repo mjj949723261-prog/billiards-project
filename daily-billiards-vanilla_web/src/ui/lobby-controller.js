@@ -1,3 +1,14 @@
+/**
+ * @file lobby-controller.js
+ * @description 管理游戏大厅界面的数据展示与点击交互。
+ * 包含假数据战绩生成、玩家个人信息渲染以及快速匹配和输房号进入等动作的侦听绑定。
+ */
+
+/**
+ * 依据玩家用户名或昵称哈希生成用于大厅装点氛围的战绩假数据。
+ * @param {string} [seedSource='guest'] - 哈希种子来源。
+ * @returns {Object} 包含段位分、胜率、总局数、战力值的假数据对象。
+ */
 function deriveLobbyStats(seedSource = '') {
   // 这里是纯前端展示用的假数据，占位大厅氛围，不代表服务端真实战绩。
   const seedText = String(seedSource || 'guest')
@@ -16,6 +27,10 @@ function deriveLobbyStats(seedSource = '') {
   }
 }
 
+/**
+ * 在大厅主卡片上渲染玩家昵称、用户名、段位、战绩等个人属性。
+ * @param {Object} user - 玩家用户信息对象（包含 username、nickname、rankPoints）。
+ */
 export function renderLobbyProfile(user) {
   const profile = user || { username: 'guest', nickname: '游客玩家' }
   const stats = deriveLobbyStats(profile.username || profile.nickname)
@@ -29,6 +44,13 @@ export function renderLobbyProfile(user) {
   document.getElementById('display-total-games').textContent = stats.totalGames
 }
 
+/**
+ * 绑定大厅中的所有动作（匹配、加入指定房间、退出登录等）。
+ * @param {Object} actions - 大厅交互的回调方法对象。
+ * @param {Function} actions.onPrimaryMatch - 触发快速匹配的回调函数。
+ * @param {Function} actions.onJoinRoom - 尝试加入特定房号的回调函数。
+ * @param {Function} actions.onLogout - 点击退出登录后的清理回调函数。
+ */
 export function bindLobbyActions({ onPrimaryMatch, onJoinRoom, onLogout }) {
   document.getElementById('btn-match').addEventListener('click', () => {
     onPrimaryMatch()
